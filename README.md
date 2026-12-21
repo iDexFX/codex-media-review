@@ -52,7 +52,7 @@ This edits only the marked block in `$CODEX_HOME/AGENTS.md` (default `~/.codex/A
 
 ## Dock and comments
 
-New previews start with the tools hidden. Select **Review** on the left below the media to pause at the current frame and open the tools. **Collapse** hides the drawings and controls while keeping your place and edits.
+New previews start with the tools hidden. Select **Review** on the left below the media to pause at the current frame and open the tools. **Collapse** stays on the left, with the filename and media details on the right. It hides the drawings and controls while keeping your place and edits.
 
 With the sidebar closed, pause on a marked frame or jump to its marker to edit comments directly below the tools. Enter finishes editing, Shift+Enter adds a line, and Escape cancels the current edit. Adding a pin focuses its inline comment. Only **Send to chat** submits feedback.
 

@@ -49,3 +49,9 @@ test('inline editor filters frames, syncs sidebar, supports Escape and Enter',()
   show()
   assert.ok(inline.hidden)
 })
+
+test('Review and Collapse share the left edge in both modes',()=>{
+  assert.match(template,/#review-shot #review-switch\{order:-1;margin-left:0;margin-right:auto\}/)
+  assert.match(template,/#review-shot \.label\{text-align:right\}/)
+  assert.match(template,/#review-shot \.heading\{padding:3px 12px 3px 5px\}/)
+})
