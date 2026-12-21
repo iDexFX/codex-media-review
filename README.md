@@ -22,7 +22,31 @@ codex plugin marketplace add "$PWD"
 codex plugin add media-review@idexfx-tools
 ```
 
-Start a new chat and ask “Use $media-review to annotate this image.” Select Brush, Arrow, Ellipse or Pin. Use Send to chat to submit feedback.
+## Automatic previews
+
+Start a new chat, attach an image and ask “Show me this image.” Codex can select Media Review automatically when presenting media, including generated images. Select Brush, Arrow, Ellipse or Pin and use Send to chat. For plain output ask for “the original file only”.
+
+Skill selection depends on the conversation and client. If the preview is missing, ask “Use $media-review to show this image.”
+
+### Optional global preference
+
+For more consistent previews across projects, ask Codex once in a new chat after installation.
+
+> Use $media-review to enable the global Media Review preference.
+
+To remove the added instruction, ask before uninstalling the plugin.
+
+> Use $media-review to disable the global Media Review preference.
+
+Start a new chat after either change. Removing the preference still allows automatic skill selection. Installation alone leaves your instructions untouched.
+
+From a checkout you can also run the following command. Replace `enable` with `disable` to remove the managed block.
+
+```sh
+node plugins/media-review/skills/media-review/scripts/preference.cjs enable
+```
+
+This edits only the marked block in `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`). Setup stops if it detects an existing Media Review command or a nonempty global `AGENTS.override.md`. Project instructions can take precedence.
 
 ## Updates
 

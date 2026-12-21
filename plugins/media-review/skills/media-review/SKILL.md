@@ -1,7 +1,15 @@
 ---
 name: media-review
-description: Show an image, shot, render or short video for in-chat visual feedback with drawing tools and frame-specific comments. Use for review or markup requests in Codex with Visualize. Skip ordinary image generation and final exports unless feedback is requested.
+description: Use by default whenever showing images, screenshots, renders, frames, GIFs or videos in Codex chat, including generated media and ordinary preview requests. Provide interactive drawing and comments without waiting for a markup request. Also use to enable or disable the global Media Review preference.
 ---
+
+When presenting visual media to the user, include a Media Review preview by default even if the user simply asks to see the result. Respect explicit requests for plain media, links or files only. Skip internal inspection and tasks where no media will be shown. Keep original deliverables and avoid duplicate interactive previews.
+
+## Optional global preference
+
+Only when the user explicitly requests enabling the global Media Review preference, run `node scripts/preference.cjs enable` from this skill directory. For an explicit request to remove that preference run `node scripts/preference.cjs disable`. Report the result and suggest starting a new chat. Never change instructions during ordinary previews or plugin installation. Removing the preference leaves implicit skill selection available. For a settings-only request stop here.
+
+## Preview
 
 Use the installed Visualize skill and follow its current inline output requirements. This workflow needs interactive HTML with the host follow-up message API. If unavailable, explain the limitation and show a static preview when possible.
 
