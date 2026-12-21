@@ -24,7 +24,7 @@ codex plugin add media-review@idexfx-tools
 
 ## Automatic previews
 
-Start a new chat and send an image or video on its own. If your client requires text, type “review” or “ревью”. For a file already on disk, send its path alone. The skill runs after you send the message. Dragging a file into an unsent draft does not launch a player. An existing task for the attachment takes priority. Codex can select Media Review automatically when presenting media, including generated images. Select Brush, Arrow, Ellipse or Pin and use Send to chat. For plain output ask for “the original file only”.
+Start a new chat and send an image or video on its own. If your client requires text, type “review” or “ревью”. For a file already on disk, send its path alone. The skill runs after you send the message. Dragging a file into an unsent draft does not launch a player. An existing task for the attachment takes priority. Codex can select Media Review automatically when presenting media, including generated images. Select **Review** below the media, then choose Brush, Arrow, Ellipse or Pin and use Send to chat. For plain output ask for “the original file only”.
 
 Skill selection depends on the conversation and client. If the preview is missing, ask “Use $media-review to show this image.”
 
@@ -51,6 +51,10 @@ node plugins/media-review/skills/media-review/scripts/preference.cjs enable
 This edits only the marked block in `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`). Setup stops if it detects an existing Media Review command or a nonempty global `AGENTS.override.md`. Project instructions can take precedence.
 
 ## Dock and comments
+
+New previews start with the tools hidden. Select **Review** on the left below the media to pause at the current frame and open the tools. **Collapse** hides the drawings and controls while keeping your place and edits.
+
+With the sidebar closed, pause on a marked frame or jump to its marker to edit comments directly below the tools. Enter finishes editing, Shift+Enter adds a line, and Escape cancels the current edit. Adding a pin focuses its inline comment. Only **Send to chat** submits feedback.
 
 Select the speech bubble beside the general comment field to open the comments panel. The counter shows the number of annotations. Choose a frame number to jump to it, then edit its comment in place. Close the panel to restore the full video width. On narrow screens the panel appears below the image.
 

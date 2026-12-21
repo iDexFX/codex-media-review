@@ -1,11 +1,10 @@
 <div id="review-shot">
-
-<div class="heading"><i data-lucide="clapperboard" aria-hidden="true"></i><span class="label"></span><span class="dimensions"></span></div>
 <div class="workspace"><div class="stage"><canvas aria-label="Annotate frame"></canvas></div>
 <aside id="comments" hidden aria-label="Comments">
-<div class="side-head"><strong>Comments</strong><button id="close-panel" aria-label="Close comments" data-tooltip="Close comments"><i data-lucide="x"></i></button></div>
+<div class="side-head"><button id="close-panel" aria-label="Close comments" data-tooltip="Close comments"><i data-lucide="x"></i></button><strong>Comments</strong></div>
 <div id="notes"></div>
 </aside></div>
+<div class="heading"><i data-lucide="clapperboard" aria-hidden="true"></i><span class="label"></span><span class="dimensions"></span><button id="review-switch" type="button" aria-expanded="false" aria-label="Open review tools"><span id="pen-icon"><i data-lucide="pencil-line" aria-hidden="true"></i></span><span id="fold-icon" hidden><i data-lucide="chevron-up" aria-hidden="true"></i></span><span id="switch-text">Review</span><span id="mark-count"></span></button></div>
 <div class="movie" hidden>
 <div class="track">
 <span class="clock" id="elapsed">00:00.00</span>
@@ -42,6 +41,7 @@
 </div>
 </div>
 </div>
+<div id="frame-notes" aria-live="polite" aria-label="Current frame comments" hidden></div>
 <div class="entry composer"><button id="panel" aria-controls="comments" aria-expanded="false" aria-label="Comments" data-tooltip="Comments"><i data-lucide="message-square"></i><span id="count">0</span></button><input aria-label="General comment" id="general" maxlength="1200" placeholder="What should change?">
 <button id="send"><i data-lucide="arrow-up"></i>Send to chat</button></div></div>
 <button type="button" id="cleanup" hidden><i data-lucide="trash-2"></i><span></span></button>
@@ -52,7 +52,7 @@
 const root=document.getElementById('review-shot'),q=x=>root.querySelector(x),meta=META_JSON
 const language=meta.language==='ru'?'ru':'en'
 const ru={"Annotate frame": "Рисование поверх кадра", "Play": "Пуск", "Pause": "Пауза", "Previous frame": "Предыдущий кадр", "Next frame": "Следующий кадр", "Frame": "Кадр", "Tools": "Инструменты", "Brush": "Кисть", "Arrow": "Стрелка", "Ellipse": "Овал", "Pin": "Метка", "Color": "Цвет", "Red": "Красный", "Yellow": "Жёлтый", "Green": "Зелёный", "Blue": "Синий", "Actions": "Действия", "Undo": "Отменить", "Redo": "Повторить", "Hide annotations": "Скрыть пометки", "Show annotations": "Показать пометки", "General comment": "Общий комментарий", "What should change?": "Что изменить в кадре?", "Send to chat": "В чат", "Too many annotations. Send this batch first.": "Много пометок. Отправьте эту часть отдельно.", "Frame ": "кадр ", "Comment ": "Комментарий ", "Add a comment": "Комментарий", "Add an annotation or a comment first.": "Добавьте пометку или комментарий.", "Send feedback to this chat?": "Передать правки в этот чат?", "Could not send. Ask in chat to review your annotations.": "Отправка недоступна. Напишите в чате «посмотри пометки»."}
-Object.assign(ru,{'Comments':'Комментарии','Close comments':'Закрыть комментарии','No annotations yet':'Пока нет пометок','Previous marked frame':'Предыдущий кадр с правками','Next marked frame':'Следующий кадр с правками','Export PDF':'Экспорт в PDF','Marked frames':'Кадры с правками','Create a PDF in chat?':'Создать PDF в чате?','PDF request sent.':'Запрос на PDF отправлен.','PDF request failed. Try again.':'Не удалось запросить PDF. Повторите попытку.'})
+Object.assign(ru,{'Review':'Разметка','Collapse':'Свернуть','Open review tools':'Открыть разметку','Collapse review tools':'Свернуть разметку','Current frame comments':'Комментарии к кадру','Frame comment ':'Комментарий кадра ','Comments':'Комментарии','Close comments':'Закрыть комментарии','No annotations yet':'Пока нет пометок','Previous marked frame':'Предыдущий кадр с правками','Next marked frame':'Следующий кадр с правками','Export PDF':'Экспорт в PDF','Marked frames':'Кадры с правками','Create a PDF in chat?':'Создать PDF в чате?','PDF request sent.':'Запрос на PDF отправлен.','PDF request failed. Try again.':'Не удалось запросить PDF. Повторите попытку.'})
 const tr=text=>language==='ru'&&Object.hasOwn(ru,text)?ru[text]:text
 root.lang=language==='ru'?'ru':'en'
 if(root.lang==='ru'){
@@ -140,7 +140,7 @@ function showIndex(){
  if(q('#index').textContent!==text)q('#index').textContent=text
 }
 function seek(f){if(!meta.movie)return;media.pause();media.currentTime=Math.max(0,Math.min(+q('#pos').max,f)+0.01)/meta.fps;sync();revealCurrent()}
-function sync(){const previous=frame;frame=Math.min(+q('#pos').max,Math.floor(media.currentTime*meta.fps+0.0001));if(previous===frame&&!media.paused&&q('#duration').textContent)return;showIndex();q('#time').textContent=frame+1;q('#pos').value=frame;q('.rail').style.setProperty('--progress',100*frame/Math.max(1,+q('#pos').max)+'%')
+function sync(){const previous=frame;frame=Math.min(+q('#pos').max,Math.floor(media.currentTime*meta.fps+0.0001));if(previous===frame&&!media.paused&&q('#duration').textContent)return;if(media.paused)showNotes();showIndex();q('#time').textContent=frame+1;q('#pos').value=frame;q('.rail').style.setProperty('--progress',100*frame/Math.max(1,+q('#pos').max)+'%')
  q('#elapsed').textContent=clock(frame/meta.fps)
  q('#prev').disabled=frame===0;q('#next').disabled=frame>=+q('#pos').max
  for(const button of root.querySelectorAll('[data-frame]'))button.setAttribute('aria-current',String(+button.dataset.frame===frame))
@@ -149,11 +149,12 @@ if(meta.movie){
  q('.movie').hidden=q('.transport').hidden=false
  media.onloadedmetadata=()=>{q('#pos').max=Math.max(0,Math.round(media.duration*meta.fps)-1);q('#total').textContent=+q('#pos').max+1;q('#duration').textContent=clock(media.duration);ticks();sync()}
  q('#play').onclick=()=>media.paused?media.play():media.pause()
- media.onplay=()=>{playing(true);function tick(){sync();if(!media.paused)requestAnimationFrame(tick)}tick()}
- media.onpause=()=>{playing(false);sync()}
+ media.onplay=()=>{playing(true);showNotes();if(root.classList.contains("view-only"))return;function tick(){sync();if(!media.paused)requestAnimationFrame(tick)}tick()}
+ media.onpause=()=>{playing(false);if(!inline.contains(document.activeElement))sync()}
  q('#prev').onclick=()=>seek(frame-1);q('#next').onclick=()=>seek(frame+1);q('#pos').oninput=e=>seek(+e.target.value)
 }
 function draw(){
+ if(root.classList.contains('view-only'))return
  g.clearRect(0,0,c.width,c.height);if(hide)return
  const k=c.width/Math.max(300,c.clientWidth)
  ;(draft?[...marks,draft]:marks).forEach((m,i)=>{
@@ -179,8 +180,49 @@ function save(){const modelContent=data();last=JSON.stringify(modelContent);msg.
  if(new TextEncoder().encode(last).length>15000){msg.textContent=tr('Too many annotations. Send this batch first.');return}
  window.openai?.setWidgetState?.({modelContent,privateContent:null})?.catch(()=>{})}
 const panel=q('#comments'),toggle=q('#panel')
+const inline=q('#frame-notes')
+function showNotes(){
+ inline.replaceChildren()
+ inline.hidden=true
+ if(!panel.hidden||root.classList.contains('view-only')||(meta.movie&&!media.paused))return
+ marks.forEach((mark,i)=>{
+  if(mark.frame!==frame)return
+  const row=document.createElement('label'),number=document.createElement('span'),text=document.createElement('textarea')
+  number.className='note-id'
+  number.style.color='var(--'+mark.color+')'
+  number.textContent=i+1
+  text.rows=1
+  text.id='inline-note-'+i
+  text.setAttribute('aria-label',tr('Frame comment ')+(i+1))
+  text.placeholder=tr('Add a comment')+'…'
+  text.maxLength=500
+  text.value=mark.text
+  let before=mark.text
+  function update(){
+   mark.text=text.value
+   const other=q('#review-note-'+i)
+   if(other)other.value=text.value
+   save()
+  }
+  text.onfocus=()=>{before=text.value}
+  text.oninput=update
+  text.onkeydown=event=>{
+   if(event.isComposing)return
+   if(event.key==='Escape'){
+    event.preventDefault()
+    text.value=before;update();text.blur()
+   }else if(event.key==='Enter'&&!event.shiftKey){
+    event.preventDefault();text.blur()
+   }
+  }
+  row.append(number,text)
+  inline.append(row)
+ })
+ inline.hidden=!inline.childElementCount
+}
 function openPanel(open){
  panel.hidden=!open
+ showNotes()
  toggle.setAttribute('aria-expanded',String(open))
  if(open) revealCurrent()
 }
@@ -191,14 +233,15 @@ function revealCurrent(){
 }
 toggle.onclick=()=>openPanel(panel.hidden)
 q('#close-panel').onclick=()=>{openPanel(false);toggle.focus()}
-panel.onkeydown=e=>{if(e.key==='Escape')q('#close-panel').click()}
+panel.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();q('#close-panel').click()}}
 function refresh(){
+ showNotes()
  frames=markedFrames(marks);ticks()
  q('#earlier').hidden=q('#later').hidden=q('#index').hidden=!meta.movie||!frames.length
  showIndex()
  draw();q('#undo').disabled=!marks.length;q('#redo').disabled=!redo.length
  q('#notes').replaceChildren()
- q('#count').textContent=marks.length
+ q('#count').textContent=marks.length;q('#mark-count').textContent=marks.length||''
  if(!marks.length)q('#notes').textContent=tr('No annotations yet')
  marks.map((m,i)=>({m,i})).sort((a,b)=>a.m.frame-b.m.frame).forEach(({m,i})=>{
  const row=document.createElement('div'),b=document.createElement('button'),input=document.createElement('textarea');input.rows=1
@@ -224,7 +267,8 @@ function move(e){if(!draft||!c.hasPointerCapture(e.pointerId))return
  else if(mode==='метка')a[0]=p;else a[1]=p;draw()}
 c.onpointermove=move;c.onpointercancel=()=>{draft=null;draw()}
 c.onpointerup=e=>{if(!draft)return;move(e);if(draft.xy.length===1)draft.tool='метка'
- const focus=draft.tool==='метка';marks.push(draft);draft=null;redo=[];refresh();save();if(focus||!panel.hidden){openPanel(true);const field=q('#review-note-'+(marks.length-1));panel.scrollTop=Math.max(0,field.parentElement.offsetTop-42);if(focus)field.focus({preventScroll:true})}}
+ const focus=draft.tool==='метка';marks.push(draft);draft=null;redo=[];refresh();save();if(!panel.hidden)revealCurrent()
+ if(focus)q((panel.hidden?'#inline-note-':'#review-note-')+(marks.length-1))?.focus({preventScroll:true})}
 root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;root.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))})
 q('#undo').onclick=()=>{if(marks.length)redo.push(marks.pop());refresh();save()}
 q('#redo').onclick=()=>{if(redo.length)marks.push(redo.pop());refresh();save()}
@@ -246,6 +290,7 @@ q('#send').onclick=async e=>{if(!marks.length&&!general.value.trim()){msg.textCo
  try{await window.openai.sendFollowUpMessage({title:tr('Send feedback to this chat?'),prompt:(root.lang==='en'?'Review these annotations for the next revision. This is not approval. Coordinates are in source pixels from the top left. Frame indices start at zero. Arrows run from first to last point. ':'Разбери мои пометки и учти их в следующей версии в рамках текущей задачи. Это не аппрув. Координаты в пикселях от левого верхнего угла, frame с нуля, стрелки от начала к концу. ')+JSON.stringify(data())});msg.textContent=''}
  catch{msg.textContent=tr('Could not send. Ask in chat to review your annotations.')}finally{b.disabled=false}}
 root.addEventListener('keydown',e=>{
+ if(root.classList.contains('view-only'))return
  if(!meta.movie||['INPUT','TEXTAREA'].includes(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
   e.preventDefault()
@@ -253,6 +298,28 @@ root.addEventListener('keydown',e=>{
   if(e.shiftKey)jump(step);else seek(frame+step)
  }
 })
+const review=q('#review-switch')
+function setReview(open){
+ if(meta.movie){
+  media.pause()
+  media.controls=!open
+ }
+ root.classList.toggle('view-only',!open)
+ showNotes()
+ review.setAttribute('aria-expanded',String(open))
+ review.setAttribute('aria-label',tr(open?'Collapse review tools':'Open review tools'))
+ q('#switch-text').textContent=tr(open?'Collapse':'Review')
+ q('#fold-icon').hidden=!open
+ q('#pen-icon').hidden=open
+ if(open){if(meta.movie&&media.readyState)sync();draw()}
+}
+review.onclick=()=>setReview(root.classList.contains('view-only'))
+root.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&!event.defaultPrevented&&!panel.contains(event.target)&&!root.classList.contains('view-only')){
+  setReview(false);review.focus()
+ }
+})
+setReview(false)
 new ResizeObserver(draw).observe(c);refresh()
 })()
 </script>
@@ -287,7 +354,7 @@ new ResizeObserver(draw).observe(c);refresh()
 #review-shot .workspace{display:flex;align-items:stretch}
 #review-shot .stage{flex:1;min-width:0;align-self:center}
 #review-shot #comments{width:clamp(205px,25%,285px);position:relative;contain:size;min-height:136px;overflow:auto;background:#1d1f25;scrollbar-width:thin}
-#review-shot .side-head{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 4px 13px;background:#1d1f25;position:sticky;top:0;z-index:1}
+#review-shot .side-head{display:flex;align-items:center;justify-content:flex-start;gap:4px;padding:4px 8px;background:#1d1f25;position:sticky;top:0;z-index:1}
 #review-shot .side-head strong{font-size:13px;font-weight:550}
 #review-shot #notes{color:var(--mr-dim);padding:0 7px 6px;font-size:12px}
 #review-shot .annotation{padding:3px 6px 6px;border-radius:7px}
@@ -340,4 +407,26 @@ new ResizeObserver(draw).observe(c);refresh()
  #review-shot .counter{font-size:11px}
 }
 @media(pointer:coarse){#review-shot :is(button,#play,button[data-ink]){min-width:42px;min-height:42px}#review-shot .transport{flex-wrap:wrap}}
+#review-shot{position:relative}
+#review-shot.view-only :is(.movie,.bar,#comments,canvas,#status,#cleanup,.dimensions){display:none!important}
+#review-shot .heading{padding:3px 8px 3px 12px;min-height:32px;gap:7px;flex-wrap:nowrap;color:var(--mr-dim);font-size:12px}
+#review-shot .heading>.label{font-weight:450;flex:0 1 auto;min-width:0}
+#review-shot .heading>svg{color:var(--mr-dim);width:14px;height:14px}
+#review-shot .heading .dimensions{margin:0}
+#review-shot #review-switch{margin-left:auto;display:inline-flex;align-items:center;gap:5px;flex:none;min-height:26px;color:var(--mr-focus);border-radius:6px;font-size:12px;font-weight:550;padding:3px 7px}
+#review-shot #review-switch :is(#pen-icon,#fold-icon){line-height:0}
+#review-shot #review-switch svg{width:14px;height:14px}
+#review-shot #review-switch:hover{background:#ffffff10}
+#review-shot #mark-count:not(:empty){font-size:11px;color:var(--mr-focus);font-weight:600;line-height:17px;padding:0 5px;min-width:17px;border-radius:6px;background:#87e3ce1c}
+#review-shot:not(.view-only) #mark-count{display:none}
+#review-shot #frame-notes{display:flex;flex-wrap:wrap;gap:3px 14px;padding:4px 10px 6px;border-top:1px solid var(--mr-line);background:#ffffff05}
+#review-shot.view-only #review-switch{order:-1;margin-left:0;margin-right:auto}
+#review-shot.view-only .heading{padding:3px 12px 3px 5px}
+#review-shot.view-only .label{text-align:right}
+#review-shot #frame-notes label{display:flex;align-items:flex-start;flex:1 1 260px;min-width:0;gap:7px;cursor:text;border-radius:6px;padding:5px 6px}
+#review-shot #frame-notes label:hover{background:#ffffff08}
+#review-shot #frame-notes label:focus-within{background:#ffffff09;box-shadow:inset 0 0 0 1px var(--mr-focus)}
+#review-shot #frame-notes textarea{min-width:0;flex:1;resize:none;min-height:20px;max-height:150px;line-height:20px;padding:0 3px;border:0;outline:0;caret-color:var(--mr-focus)}
+#review-shot #frame-notes .note-id{flex:none;margin-top:1px}
+@media(pointer:coarse){#review-shot #review-switch,#review-shot #frame-notes label{min-height:44px}}
 </style>
