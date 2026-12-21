@@ -59,3 +59,25 @@ test('leaves custom instructions, overrides and edited blocks alone', t => {
   run('enable', 1)
   assert.equal(read(), 'original')
 })
+
+test('upgrades the v0.2.1 preference in place and preserves adjacent text', t => {
+  const { file, run, read } = fixture(t)
+  const legacy = [
+    'Before', '', '<!-- idexfx-media-review:start -->',
+    '## Media Review',
+    'Whenever presenting images, screenshots, renders, frames or videos in chat, use the $media-review skill if available. Include an interactive preview without waiting for a markup request. Keep original files and respect requests for plain output.',
+    '<!-- idexfx-media-review:end -->', '\nAfter'
+  ].join('\n')
+  fs.writeFileSync(file, legacy)
+  run('enable')
+  const upgraded = read()
+  assert.match(upgraded, /only an image, video or local media path/)
+  assert.match(upgraded, /ревью/)
+  run('enable')
+  assert.equal(read(), upgraded)
+  run('disable')
+  assert.equal(read(), 'Before\nAfter')
+  fs.writeFileSync(file, legacy)
+  run('disable')
+  assert.equal(read(), 'Before\nAfter')
+})

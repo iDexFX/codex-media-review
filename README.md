@@ -24,7 +24,7 @@ codex plugin add media-review@idexfx-tools
 
 ## Automatic previews
 
-Start a new chat, attach an image and ask “Show me this image.” Codex can select Media Review automatically when presenting media, including generated images. Select Brush, Arrow, Ellipse or Pin and use Send to chat. For plain output ask for “the original file only”.
+Start a new chat and send an image or video on its own. If your client requires text, type “review” or “ревью”. For a file already on disk, send its path alone. The skill runs after you send the message. Dragging a file into an unsent draft does not launch a player. An existing task for the attachment takes priority. Codex can select Media Review automatically when presenting media, including generated images. Select Brush, Arrow, Ellipse or Pin and use Send to chat. For plain output ask for “the original file only”.
 
 Skill selection depends on the conversation and client. If the preview is missing, ask “Use $media-review to show this image.”
 
@@ -33,6 +33,8 @@ Skill selection depends on the conversation and client. If the preview is missin
 For more consistent previews across projects, ask Codex once in a new chat after installation.
 
 > Use $media-review to enable the global Media Review preference.
+
+If you enabled the preference in v0.2.1, repeat the enable request once to update the original managed block. Custom edits are preserved.
 
 To remove the added instruction, ask before uninstalling the plugin.
 

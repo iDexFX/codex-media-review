@@ -24,30 +24,32 @@ function configure(action) {
   const file = path.join(home, 'AGENTS.md')
   const { text, mode } = read(file)
   const marker = '<!-- idexfx-media-review:'
-  const block = [
+  const legacy = [
     '', '', marker + 'start -->',
     '## Media Review',
     'Whenever presenting images, screenshots, renders, frames or videos in chat, use the $media-review skill if available. Include an interactive preview without waiting for a markup request. Keep original files and respect requests for plain output.',
     marker + 'end -->', ''
   ].join(text.includes('\r\n') ? '\r\n' : '\n')
-  const enabled = text.includes(block)
-  if (text.replace(block, '').includes(marker)) throw Error('Edited or duplicate Media Review block. Inspect ' + file)
+  const block = legacy.replace('Whenever presenting', 'When a submitted message contains only an image, video or local media path, or a short cue like “ревью”, “разметка” or “review”, use $media-review immediately and show just the interactive preview if possible. Follow any explicit or already agreed task instead. Whenever presenting')
+  const existing = text.includes(block) ? block : text.includes(legacy) ? legacy : null
+  const enabled = existing !== null
+  if (text.replace(existing || '', '').includes(marker)) throw Error('Edited or duplicate Media Review block. Inspect ' + file)
   if (action === 'enable') {
     if (read(path.join(home, 'AGENTS.override.md')).text.trim()) throw Error('AGENTS.override.md takes priority. No changes made.')
-    if (enabled) return 'Already enabled in ' + file
-    if (/\$media-review\b|media-review\/build\.cjs/i.test(text)) throw Error('Existing Media Review instructions found. No changes made to ' + file)
+    if (existing === block) return 'Already enabled in ' + file
+    if (!enabled && /\$media-review\b|media-review\/build\.cjs/i.test(text)) throw Error('Existing Media Review instructions found. No changes made to ' + file)
   } else if (!enabled) return 'No managed preference in ' + file
 
   fs.mkdirSync(home, { recursive: true, mode: 0o700 })
   const temp = file + '.' + randomUUID()
   try {
-    fs.writeFileSync(temp, enabled ? text.replace(block, '') : text + block, { flag: 'wx', mode })
+    fs.writeFileSync(temp, enabled ? text.replace(existing, () => action === 'enable' ? block : '') : text + block, { flag: 'wx', mode })
     if (read(file).text !== text) throw Error('Instructions changed during setup. Retry.')
     fs.renameSync(temp, file)
   } finally {
     fs.rmSync(temp, { force: true })
   }
-  return (enabled ? 'Removed preference from ' : 'Enabled preference in ') + file
+  return (action === 'disable' ? 'Removed preference from ' : 'Enabled preference in ') + file
 }
 
 try {
