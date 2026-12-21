@@ -77,7 +77,7 @@ test('real still and clip previews with a timed-out mock request', t => {
       signal.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason) })
     })
   `)
-  const opts = {cwd:root, env:{...process.env, XDG_CACHE_HOME:root, MEDIA_REVIEW_NO_UPDATE_CHECK:'0'}, timeout:8000}
+  const opts = {cwd:root, env:{...process.env, CODEX_HOME:root, XDG_CACHE_HOME:root, MEDIA_REVIEW_NO_UPDATE_CHECK:'0'}, timeout:8000}
   for (const [file, type, count] of [['still.png','image/jpeg',1], ['clip.mp4','video/mp4',12]]) {
     execFileSync('ffmpeg', ['-v','error','-f','lavfi','-i','testsrc2=size=128x96:rate=12','-frames:v',String(count),file], opts)
     execFileSync(process.execPath, ['-r','./mock.cjs',path.join(scripts,'build.cjs'),file,file+'.html'], opts)

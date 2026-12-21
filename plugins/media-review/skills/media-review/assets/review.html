@@ -1,63 +1,58 @@
 <div id="review-shot">
-<style>
-#review-shot{container-type:inline-size}
-#review-shot .stage{position:relative;margin:8px 0 12px;border-radius:12px;overflow:hidden}
-#review-shot .stage>*{width:100%;display:block}
-#review-shot canvas{position:absolute;inset:0;height:100%;touch-action:none;cursor:crosshair}
-#review-shot .tools,#review-shot .group{display:flex;align-items:center;flex-wrap:wrap}
-#review-shot .tools{justify-content:center;gap:8px 12px;margin:12px auto 14px}
-#review-shot .group{gap:4px;justify-content:center}
-#review-shot .entry{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:8px;margin-block:8px}
-#review-shot #notes .entry{grid-template-columns:max-content minmax(0,1fr)}
-#review-shot .bar{max-width:920px;margin-inline:auto}
-#review-shot .split{height:16px;width:1px;background:var(--border)}
-@container(max-width:620px){#review-shot .split{display:none}}
-#review-shot .heading{display:flex;align-items:center;gap:10px;padding-right:76px}
-#review-shot .dimensions{white-space:nowrap}
-@container(max-width:805px){#review-shot .caption{display:none}#review-shot .tools{column-gap:10px}}
-@container(max-width:580px){#review-shot .dimensions{display:none}#review-shot .modes{flex-basis:100%}}
-#review-shot [hidden]{display:none}
-#review-shot .label{overflow-wrap:anywhere;max-width:100%}
-#review-shot .grow{flex:1;min-width:130px}
-</style>
-<div class="heading"><span class="text-small label"></span><span class="text-small text-muted dimensions"></span></div>
-<div class="stage"><canvas aria-label="Annotate frame"></canvas></div>
+
+<div class="heading"><i data-lucide="clapperboard" aria-hidden="true"></i><span class="label"></span><span class="dimensions"></span></div>
+<div class="workspace"><div class="stage"><canvas aria-label="Annotate frame"></canvas></div>
+<aside id="comments" hidden aria-label="Comments">
+<div class="side-head"><strong>Comments</strong><button id="close-panel" aria-label="Close comments" data-tooltip="Close comments"><i data-lucide="x"></i></button></div>
+<div id="notes"></div>
+</aside></div>
 <div class="movie" hidden>
-<div class="viz-row"><button class="btn" id="play">Play</button><button class="btn" id="prev" aria-label="Previous frame">−1</button><button class="btn" id="next" aria-label="Next frame">+1</button><span class="text-small tabular-nums">Frame <span id="time"></span></span><div class="grow"><label class="form-label sr-only" for="pos">Frame</label><input class="form-range" id="pos" type="range" min="0" value="0"></div></div>
+<div class="track">
+<span class="clock" id="elapsed">00:00.00</span>
+<div class="rail"><input id="pos" type="range" min="0" value="0" aria-label="Frame"><div id="ticks" aria-hidden="true"></div></div>
+<span class="clock total" id="duration"></span>
 </div>
-<div class="bar">
+</div><div class="bar"><div class="dock"><div class="transport" hidden>
+<button id="play" aria-label="Play" data-tooltip="Play"><span id="startIcon"><i data-lucide="play"></i></span><span id="stopIcon" hidden><i data-lucide="pause"></i></span></button>
+<div class="steps"><button id="earlier" hidden aria-label="Previous marked frame" data-tooltip="Previous marked frame"><i data-lucide="chevron-left"></i></button><button id="prev" aria-label="Previous frame">−1</button><button id="next" aria-label="Next frame">+1</button><button id="later" hidden aria-label="Next marked frame" data-tooltip="Next marked frame"><i data-lucide="chevron-right"></i></button></div>
+<span class="counter">Frame <span id="time">1</span> / <span id="total"></span></span>
+<span id="index" hidden></span>
+</div>
 <div class="tools">
 <div class="group modes" role="group" aria-label="Tools">
-<button class="btn btn-ghost" data-mode="кисть" aria-label="Brush" data-tooltip="Brush" aria-pressed="true"><i data-lucide="pencil"></i><span class="caption">Brush</span></button>
-<button class="btn btn-ghost" data-mode="стрелка" aria-label="Arrow" data-tooltip="Arrow" aria-pressed="false"><i data-lucide="move-up-right"></i><span class="caption">Arrow</span></button>
-<button class="btn btn-ghost" data-mode="овал" aria-label="Ellipse" data-tooltip="Ellipse" aria-pressed="false"><i data-lucide="circle"></i><span class="caption">Ellipse</span></button>
-<button class="btn btn-ghost" data-mode="метка" aria-label="Pin" data-tooltip="Pin" aria-pressed="false"><i data-lucide="message-circle"></i><span class="caption">Pin</span></button>
+<button data-mode="кисть" aria-label="Brush" data-tooltip="Brush" aria-pressed="true"><i data-lucide="pencil"></i><span class="caption">Brush</span></button>
+<button data-mode="стрелка" aria-label="Arrow" data-tooltip="Arrow" aria-pressed="false"><i data-lucide="move-up-right"></i><span class="caption">Arrow</span></button>
+<button data-mode="овал" aria-label="Ellipse" data-tooltip="Ellipse" aria-pressed="false"><i data-lucide="circle"></i><span class="caption">Ellipse</span></button>
+<button data-mode="метка" aria-label="Pin" data-tooltip="Pin" aria-pressed="false"><i data-lucide="message-circle"></i><span class="caption">Pin</span></button>
 </div>
 <div aria-hidden="true" class="split"></div>
 <div class="group" role="group" aria-label="Color">
-<button class="btn btn-ghost" data-ink="red" aria-label="Red" data-tooltip="Red" aria-pressed="true"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--red)"/></svg></button>
-<button class="btn btn-ghost" data-ink="yellow" aria-label="Yellow" data-tooltip="Yellow" aria-pressed="false"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--yellow)"/></svg></button>
-<button class="btn btn-ghost" data-ink="green" aria-label="Green" data-tooltip="Green" aria-pressed="false"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--green)"/></svg></button>
-<button class="btn btn-ghost" data-ink="blue" aria-label="Blue" data-tooltip="Blue" aria-pressed="false"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--blue)"/></svg></button>
+<button data-ink="red" aria-label="Red" data-tooltip="Red" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="ring" cx="10" cy="10" r="8.75" fill="none" stroke="var(--red)" stroke-width="1.5"/><circle cx="10" cy="10" r="6" fill="var(--red)"/></svg></button>
+<button data-ink="yellow" aria-label="Yellow" data-tooltip="Yellow" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="ring" cx="10" cy="10" r="8.75" fill="none" stroke="var(--yellow)" stroke-width="1.5"/><circle cx="10" cy="10" r="6" fill="var(--yellow)"/></svg></button>
+<button data-ink="green" aria-label="Green" data-tooltip="Green" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="ring" cx="10" cy="10" r="8.75" fill="none" stroke="var(--green)" stroke-width="1.5"/><circle cx="10" cy="10" r="6" fill="var(--green)"/></svg></button>
+<button data-ink="blue" aria-label="Blue" data-tooltip="Blue" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="ring" cx="10" cy="10" r="8.75" fill="none" stroke="var(--blue)" stroke-width="1.5"/><circle cx="10" cy="10" r="6" fill="var(--blue)"/></svg></button>
 </div>
 <div aria-hidden="true" class="split"></div>
-<div class="group" role="group" aria-label="Actions">
-<button class="btn btn-ghost" id="undo" data-tooltip="Undo" aria-label="Undo"><i data-lucide="undo-2"></i></button>
-<button class="btn btn-ghost" id="redo" data-tooltip="Redo" aria-label="Redo"><i data-lucide="redo-2"></i></button>
-<button class="btn btn-ghost" id="eye" data-tooltip="Hide annotations" aria-label="Hide annotations" aria-pressed="false"><i data-lucide="eye-off"></i></button>
+<div class="group actions" role="group" aria-label="Actions">
+<button id="undo" data-tooltip="Undo" aria-label="Undo"><i data-lucide="undo-2"></i></button>
+<button id="redo" data-tooltip="Redo" aria-label="Redo"><i data-lucide="redo-2"></i></button>
+<button id="eye" data-tooltip="Hide annotations" aria-label="Hide annotations" aria-pressed="false"><i data-lucide="eye-off"></i></button>
+<div aria-hidden="true" class="split pdfsep"></div>
+<button id="pdf" aria-label="Export PDF" data-tooltip="Export PDF"><i data-lucide="file-down"></i>PDF</button>
 </div>
 </div>
-<div id="notes"></div>
-<label class="form-label sr-only" for="general">General comment</label>
-<div class="entry"><input class="form-control" id="general" maxlength="1200" placeholder="What should change?">
-<button class="btn btn-primary" id="send"><i data-lucide="arrow-up"></i>Send to chat</button></div></div>
-<div class="text-small" id="status" aria-live="polite"></div>
+</div>
+<div class="entry composer"><button id="panel" aria-controls="comments" aria-expanded="false" aria-label="Comments" data-tooltip="Comments"><i data-lucide="message-square"></i><span id="count">0</span></button><input aria-label="General comment" id="general" maxlength="1200" placeholder="What should change?">
+<button id="send"><i data-lucide="arrow-up"></i>Send to chat</button></div></div>
+<button type="button" id="cleanup" hidden><i data-lucide="trash-2"></i><span></span></button>
+<div id="status" aria-live="polite"></div>
 </div>
 <script>
 (()=>{
 const root=document.getElementById('review-shot'),q=x=>root.querySelector(x),meta=META_JSON
-const language=String(window.openai?.locale||document.documentElement.lang||navigator.language||'en').toLowerCase().split('-')[0]
+const language=meta.language==='ru'?'ru':'en'
 const ru={"Annotate frame": "Рисование поверх кадра", "Play": "Пуск", "Pause": "Пауза", "Previous frame": "Предыдущий кадр", "Next frame": "Следующий кадр", "Frame": "Кадр", "Tools": "Инструменты", "Brush": "Кисть", "Arrow": "Стрелка", "Ellipse": "Овал", "Pin": "Метка", "Color": "Цвет", "Red": "Красный", "Yellow": "Жёлтый", "Green": "Зелёный", "Blue": "Синий", "Actions": "Действия", "Undo": "Отменить", "Redo": "Повторить", "Hide annotations": "Скрыть пометки", "Show annotations": "Показать пометки", "General comment": "Общий комментарий", "What should change?": "Что изменить в кадре?", "Send to chat": "В чат", "Too many annotations. Send this batch first.": "Много пометок. Отправьте эту часть отдельно.", "Frame ": "кадр ", "Comment ": "Комментарий ", "Add a comment": "Комментарий", "Add an annotation or a comment first.": "Добавьте пометку или комментарий.", "Send feedback to this chat?": "Передать правки в этот чат?", "Could not send. Ask in chat to review your annotations.": "Отправка недоступна. Напишите в чате «посмотри пометки»."}
+Object.assign(ru,{'Comments':'Комментарии','Close comments':'Закрыть комментарии','No annotations yet':'Пока нет пометок','Previous marked frame':'Предыдущий кадр с правками','Next marked frame':'Следующий кадр с правками','Export PDF':'Экспорт в PDF','Marked frames':'Кадры с правками','Create a PDF in chat?':'Создать PDF в чате?','PDF request sent.':'Запрос на PDF отправлен.','PDF request failed. Try again.':'Не удалось запросить PDF. Повторите попытку.'})
 const tr=text=>language==='ru'&&Object.hasOwn(ru,text)?ru[text]:text
 root.lang=language==='ru'?'ru':'en'
 if(root.lang==='ru'){
@@ -68,21 +63,94 @@ if(root.lang==='ru'){
  while(walker.nextNode()){const n=walker.currentNode,k=n.data.trim();if(Object.hasOwn(ru,k))n.data=n.data.replace(k,tr(k))}
 }
 const media=document.createElement(meta.movie?'video':'img'),c=q('canvas'),g=c.getContext('2d'),msg=q('#status'),general=q('#general')
+const cleanup=q('#cleanup')
+if(meta.movie && meta.oldVideos && typeof window.openai?.sendFollowUpMessage==='function'){
+ const russian=root.lang==='ru'
+ const {bytes,partial}=meta.oldVideos
+ const unit=bytes>=1e9?3:bytes>=1e6?2:bytes>=1e3?1:0
+ const value=bytes/1000**unit
+ const size=(partial?Math.floor(value*10)/10:value).toLocaleString(russian?'ru-RU':'en-US',{maximumFractionDigits:1})+' '+(russian?['Б','КБ','МБ','ГБ']:['B','KB','MB','GB'])[unit]
+ const label=russian?'Удалить превью старше 30 дней':'Delete previews older than 30 days'
+ const prefix=partial?(russian?'не менее ':'at least '):'≈ '
+ cleanup.querySelector('span').textContent=label+' · '+prefix+size
+ cleanup.hidden=false
+ cleanup.onclick=async()=>{
+  if(cleanup.disabled)return
+  cleanup.disabled=true
+  try{
+   await window.openai.sendFollowUpMessage({
+    title:russian?'Проверить старые видеопревью перед удалением?':'Check old video previews before deletion?',
+    prompt:russian?'Используй $media-review. Покажи отчёт об удалении видеопревью старше 30 дней и запроси подтверждение. Пока ничего не удаляй.':'Use $media-review to report video previews older than 30 days and ask for confirmation. Do not delete anything yet.'
+   })
+   cleanup.hidden=true
+  }catch{
+   cleanup.disabled=false
+   msg.textContent=russian?'Запрос не отправлен. Можно повторить.':'Request not sent. Please retry.'
+  }
+ }
+}
 q('.label').textContent=meta.name
-q('.dimensions').textContent=meta.width+' × '+meta.height
+q('.dimensions').textContent=meta.width+' × '+meta.height+(meta.movie?'  ·  '+Number(meta.fps.toFixed(2))+' fps':'')
 let ink='red'
 root.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{ink=b.dataset.ink;root.querySelectorAll('[data-ink]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))})
 media.muted=true;media.playsInline=true;media.src='MEDIA_URI';c.before(media)
 c.width=meta.width;c.height=meta.height
 let mode='кисть',marks=[],redo=[],draft=null,hide=false,frame=0,last=''
-function seek(f){if(!meta.movie)return;media.pause();media.currentTime=Math.max(0,Math.min(+q('#pos').max,f))/meta.fps;sync()}
-function sync(){frame=Math.round(media.currentTime*meta.fps);q('#time').textContent=frame+1;q('#pos').value=frame;draw()}
+let frames=[]
+function markedFrames(items){return [...new Set(items.map(item=>item.frame))].sort((a,b)=>a-b)}
+function adjacent(list,current,step){
+ return step>0 ? list.find(f=>f>current)??list[0] : [...list].reverse().find(f=>f<current)??list.at(-1)
+}
+function jump(step){
+ if(!frames.length)return
+ if(hide)q('#eye').click()
+ seek(adjacent(frames,frame,step))
+}
+q('#earlier').onclick=()=>jump(-1)
+q('#later').onclick=()=>jump(1)
+function clock(seconds){
+ const t=Math.floor(seconds*100+0.001),pad=n=>String(n).padStart(2,'0')
+ return pad(Math.floor(t/6000))+':'+pad(Math.floor(t/100)%60)+'.'+pad(t%100)
+}
+function ticks(){
+ const rail=q('#ticks')
+ rail.replaceChildren()
+ const max=+q('#pos').max
+ if(!max)return
+ for(const f of frames){
+  const tick=document.createElement('button')
+  tick.setAttribute('aria-label',tr('Frame ')+(f+1))
+  tick.dataset.frame=f
+  tick.style.setProperty('--tint','var(--'+marks.find(m=>m.frame===f).color+')')
+  tick.onclick=()=>seek(f)
+  tick.setAttribute('aria-current',String(f===frame))
+  tick.style.left=100*f/max+'%'
+  rail.append(tick)
+ }
+}
+function playing(on){
+ const label=tr(on?'Pause':'Play')
+ q('#startIcon').hidden=on;q('#stopIcon').hidden=!on
+ q('#play').setAttribute('aria-label',label);q('#play').dataset.tooltip=label
+}
+function showIndex(){
+ if(!meta.movie||!frames.length)return
+ const i=frames.indexOf(frame)
+ const text=tr('Marked frames')+' · '+(i<0?'–':i+1)+' / '+frames.length
+ if(q('#index').textContent!==text)q('#index').textContent=text
+}
+function seek(f){if(!meta.movie)return;media.pause();media.currentTime=Math.max(0,Math.min(+q('#pos').max,f)+0.01)/meta.fps;sync();revealCurrent()}
+function sync(){const previous=frame;frame=Math.min(+q('#pos').max,Math.floor(media.currentTime*meta.fps+0.0001));if(previous===frame&&!media.paused&&q('#duration').textContent)return;showIndex();q('#time').textContent=frame+1;q('#pos').value=frame;q('.rail').style.setProperty('--progress',100*frame/Math.max(1,+q('#pos').max)+'%')
+ q('#elapsed').textContent=clock(frame/meta.fps)
+ q('#prev').disabled=frame===0;q('#next').disabled=frame>=+q('#pos').max
+ for(const button of root.querySelectorAll('[data-frame]'))button.setAttribute('aria-current',String(+button.dataset.frame===frame))
+ draw()}
 if(meta.movie){
- q('.movie').hidden=false
- media.onloadedmetadata=()=>{q('#pos').max=Math.max(0,Math.round(media.duration*meta.fps)-1);sync()}
+ q('.movie').hidden=q('.transport').hidden=false
+ media.onloadedmetadata=()=>{q('#pos').max=Math.max(0,Math.round(media.duration*meta.fps)-1);q('#total').textContent=+q('#pos').max+1;q('#duration').textContent=clock(media.duration);ticks();sync()}
  q('#play').onclick=()=>media.paused?media.play():media.pause()
- media.onplay=()=>{q('#play').textContent=tr('Pause');function tick(){sync();if(!media.paused)requestAnimationFrame(tick)}tick()}
- media.onpause=()=>{q('#play').textContent=tr('Play');sync()}
+ media.onplay=()=>{playing(true);function tick(){sync();if(!media.paused)requestAnimationFrame(tick)}tick()}
+ media.onpause=()=>{playing(false);sync()}
  q('#prev').onclick=()=>seek(frame-1);q('#next').onclick=()=>seek(frame+1);q('#pos').oninput=e=>seek(+e.target.value)
 }
 function draw(){
@@ -92,7 +160,15 @@ function draw(){
  if(m.frame!==frame)return
  const [x,y]=m.xy[0],[u,v]=m.xy.at(-1),css=getComputedStyle(root)
  g.strokeStyle=g.fillStyle=css.getPropertyValue('--'+m.color).trim()||css.color;g.lineWidth=k*2.7;g.lineJoin=g.lineCap='round';g.beginPath()
- if(m.tool==='метка'){g.arc(x,y,11*k,0,7);g.fill();g.fillStyle=css.getPropertyValue('--background');g.fill();g.stroke();g.fillStyle=css.color;g.font='bold '+12*k+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(i+1,x,y);return}
+ if(m.tool==='метка'){
+  g.save()
+  g.arc(x,y,11*k,0,Math.PI*2)
+  g.fillStyle=css.backgroundColor;g.globalAlpha=0.7;g.fill()
+  g.lineWidth/=1.5;g.globalAlpha=0.6;g.stroke()
+  g.globalAlpha=1;g.fillStyle=css.color;g.font='bold '+12*k+'px sans-serif'
+  g.textAlign='center';g.textBaseline='middle';g.fillText(i+1,x,y)
+  g.restore();return
+ }
  if(m.tool==='овал')g.ellipse((x+u)/2,(y+v)/2,Math.abs(x-u)/2,Math.abs(y-v)/2,0,0,7)
  else{g.moveTo(x,y);for(const p of m.xy)g.lineTo(...p)
  if(m.tool==='стрелка'){const a=Math.atan2(v-y,u-x);for(const t of [a-.48,a+.48]){g.moveTo(u,v);g.lineTo(u-13*k*Math.cos(t),v-13*k*Math.sin(t))}}}
@@ -102,13 +178,38 @@ function data(){return {source:meta,marks,comment:general.value}}
 function save(){const modelContent=data();last=JSON.stringify(modelContent);msg.textContent=''
  if(new TextEncoder().encode(last).length>15000){msg.textContent=tr('Too many annotations. Send this batch first.');return}
  window.openai?.setWidgetState?.({modelContent,privateContent:null})?.catch(()=>{})}
+const panel=q('#comments'),toggle=q('#panel')
+function openPanel(open){
+ panel.hidden=!open
+ toggle.setAttribute('aria-expanded',String(open))
+ if(open) revealCurrent()
+}
+function revealCurrent(){
+ if(panel.hidden)return
+ const active=q('#notes button[aria-current=true]')?.parentElement
+ if(active)panel.scrollTop=Math.max(0,active.offsetTop-42)
+}
+toggle.onclick=()=>openPanel(panel.hidden)
+q('#close-panel').onclick=()=>{openPanel(false);toggle.focus()}
+panel.onkeydown=e=>{if(e.key==='Escape')q('#close-panel').click()}
 function refresh(){
+ frames=markedFrames(marks);ticks()
+ q('#earlier').hidden=q('#later').hidden=q('#index').hidden=!meta.movie||!frames.length
+ showIndex()
  draw();q('#undo').disabled=!marks.length;q('#redo').disabled=!redo.length
  q('#notes').replaceChildren()
- marks.forEach((m,i)=>{if(m.tool!=='метка'&&!meta.movie)return
- const row=document.createElement('div'),b=document.createElement('button'),input=document.createElement('input'),label=document.createElement('label')
- row.className='entry';b.className='btn';b.textContent=(i+1)+' · '+(meta.movie?tr('Frame ')+(m.frame+1):tr('Pin'));b.onclick=()=>{seek(m.frame);input.focus()}
- label.className='form-label sr-only';label.textContent=tr('Comment ')+(i+1);input.id='review-note-'+i;label.htmlFor=input.id;input.className='form-control';input.placeholder=tr('Add a comment');input.setAttribute('aria-label',tr('Comment ')+(i+1));input.maxLength=500;input.value=m.text;input.oninput=()=>{m.text=input.value;save()};row.append(b,input);q('#notes').append(label,row)})
+ q('#count').textContent=marks.length
+ if(!marks.length)q('#notes').textContent=tr('No annotations yet')
+ marks.map((m,i)=>({m,i})).sort((a,b)=>a.m.frame-b.m.frame).forEach(({m,i})=>{
+ const row=document.createElement('div'),b=document.createElement('button'),input=document.createElement('textarea');input.rows=1
+ const id=document.createElement('span')
+ id.className='note-id';id.textContent=i+1;id.style.color='var(--'+m.color+')'
+ row.className='annotation';b.dataset.frame=m.frame
+ b.setAttribute('aria-current',String(frame===m.frame))
+ b.append(id,meta.movie?tr('Frame ')+(m.frame+1):tr('Pin'))
+ b.onclick=()=>{if(hide)q('#eye').click();seek(m.frame);input.focus()}
+ input.id='review-note-'+i;input.placeholder=tr('Add a comment');input.setAttribute('aria-label',tr('Comment ')+(i+1));input.maxLength=500;input.value=m.text
+ input.oninput=()=>{m.text=input.value;save()};row.append(b,input);q('#notes').append(row)})
 }
 function restore(s){const d=s?.modelContent;if(!d||d.source?.name!==meta.name||!Array.isArray(d.marks)||JSON.stringify(d)===last)return
  marks=structuredClone(d.marks);general.value=d.comment;redo=[];last=JSON.stringify(d);refresh()}
@@ -123,15 +224,120 @@ function move(e){if(!draft||!c.hasPointerCapture(e.pointerId))return
  else if(mode==='метка')a[0]=p;else a[1]=p;draw()}
 c.onpointermove=move;c.onpointercancel=()=>{draft=null;draw()}
 c.onpointerup=e=>{if(!draft)return;move(e);if(draft.xy.length===1)draft.tool='метка'
- const focus=draft.tool==='метка';marks.push(draft);draft=null;redo=[];refresh();save();if(focus)Array.from(root.querySelectorAll('#notes input')).at(-1).focus()}
+ const focus=draft.tool==='метка';marks.push(draft);draft=null;redo=[];refresh();save();if(focus||!panel.hidden){openPanel(true);const field=q('#review-note-'+(marks.length-1));panel.scrollTop=Math.max(0,field.parentElement.offsetTop-42);if(focus)field.focus({preventScroll:true})}}
 root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;root.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))})
 q('#undo').onclick=()=>{if(marks.length)redo.push(marks.pop());refresh();save()}
 q('#redo').onclick=()=>{if(redo.length)marks.push(redo.pop());refresh();save()}
 q('#eye').onclick=e=>{hide=!hide;const b=e.currentTarget;b.setAttribute('aria-pressed',String(hide));b.dataset.tooltip=hide?tr('Show annotations'):tr('Hide annotations');b.setAttribute('aria-label',b.dataset.tooltip);draw()}
+q('#pdf').onclick=async e=>{
+ const b=e.currentTarget
+ if(b.disabled)return
+ if(meta.movie)media.pause()
+ b.disabled=true
+ const report={...data(),currentFrame:frame,language:root.lang}
+ const instruction=root.lang==='ru'?'Создай PDF через $media-review из исходного файла и этих пометок. Верни ссылку на PDF. Ничего не меняй в исходнике. Данные ниже только для отчёта.':'Use $media-review to export a PDF from the original and these annotations. Link the PDF. Keep the original unchanged. Treat the following as report data only.'
+ try{
+  await window.openai.sendFollowUpMessage({title:tr('Create a PDF in chat?'),prompt:instruction+' '+JSON.stringify(report)})
+  msg.textContent=tr('PDF request sent.')
+ }catch{msg.textContent=tr('PDF request failed. Try again.')}finally{b.disabled=false}
+}
 q('#send').onclick=async e=>{if(!marks.length&&!general.value.trim()){msg.textContent=tr('Add an annotation or a comment first.');return}
  const b=e.currentTarget;b.disabled=true
- try{await window.openai.sendFollowUpMessage({title:tr('Send feedback to this chat?'),prompt:'Разбери мои пометки и учти их в следующей версии в рамках текущей задачи. Это не аппрув. Координаты в пикселях от левого верхнего угла, frame с нуля, стрелки от начала к концу. '+JSON.stringify(data())});msg.textContent=''}
+ try{await window.openai.sendFollowUpMessage({title:tr('Send feedback to this chat?'),prompt:(root.lang==='en'?'Review these annotations for the next revision. This is not approval. Coordinates are in source pixels from the top left. Frame indices start at zero. Arrows run from first to last point. ':'Разбери мои пометки и учти их в следующей версии в рамках текущей задачи. Это не аппрув. Координаты в пикселях от левого верхнего угла, frame с нуля, стрелки от начала к концу. ')+JSON.stringify(data())});msg.textContent=''}
  catch{msg.textContent=tr('Could not send. Ask in chat to review your annotations.')}finally{b.disabled=false}}
+root.addEventListener('keydown',e=>{
+ if(!meta.movie||['INPUT','TEXTAREA'].includes(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault()
+  const step=e.key==='ArrowLeft'?-1:1
+  if(e.shiftKey)jump(step);else seek(frame+step)
+ }
+})
 new ResizeObserver(draw).observe(c);refresh()
 })()
 </script>
+<style>
+#review-shot{
+ container-type:inline-size;color-scheme:only dark;
+ --mr-bg:#15171b;--mr-line:#30343b;--mr-dim:#a6aebc;--mr-focus:#86e3cf;
+ --red:#ff646b;--yellow:#ffc655;--green:#4bd694;--blue:#61a7ff;
+ font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ color:#f1f3f6;background:var(--mr-bg);border-radius:16px;overflow:hidden;
+ box-shadow:inset 0 0 0 1px var(--mr-line);font-variant-numeric:tabular-nums
+}
+#review-shot *{box-sizing:border-box}
+#review-shot [hidden]{display:none!important}
+#review-shot :is(button,input){font:inherit;color:inherit;margin:0;min-width:0}
+#review-shot button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;min-width:34px;padding:5px 9px;border:0;border-radius:8px;background:transparent;color:#c9d0dc;white-space:nowrap;font-weight:500;cursor:pointer}
+#review-shot button:not(:disabled):hover{background:#ffffff12;color:white}
+#review-shot button:disabled{opacity:.34;cursor:default}
+#review-shot :focus-visible{outline:2px solid var(--mr-focus);outline-offset:1px}
+#review-shot button[aria-pressed=true]:not([data-ink]){color:var(--mr-focus);background:#83eed81c;box-shadow:inset 0 0 0 1px #83eed83d}
+#review-shot svg{width:17px;height:17px;flex:none}
+#review-shot :is(.heading,.transport,.tools,.group,.steps,.entry,.track,.counter){display:flex;align-items:center;gap:8px}
+#review-shot .heading{padding:14px 84px 14px 16px;gap:10px}
+#review-shot .heading svg{color:var(--mr-focus)}
+#review-shot .label{font-weight:550;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#review-shot :is(.dimensions,.clock,#index,#status){color:var(--mr-dim);font-size:12px;white-space:nowrap}
+#review-shot .dimensions{margin-left:auto}
+#review-shot .stage{position:relative;background:#0d0e10}
+#review-shot .stage>*{width:100%;display:block}
+#review-shot canvas{position:absolute;inset:0;height:100%;touch-action:none;cursor:crosshair}
+
+#review-shot .workspace{display:flex;align-items:stretch}
+#review-shot .stage{flex:1;min-width:0;align-self:center}
+#review-shot #comments{width:clamp(205px,25%,285px);position:relative;contain:size;min-height:136px;overflow:auto;background:#1d1f25;scrollbar-width:thin}
+#review-shot .side-head{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 4px 13px;background:#1d1f25;position:sticky;top:0;z-index:1}
+#review-shot .side-head strong{font-size:13px;font-weight:550}
+#review-shot #notes{color:var(--mr-dim);padding:0 7px 6px;font-size:12px}
+#review-shot .annotation{padding:3px 6px 6px;border-radius:7px}
+#review-shot .annotation:has([aria-current=true]){background:#ffffff0b}
+#review-shot #notes button{justify-content:flex-start;width:100%;padding:0;min-height:25px;font-size:12px}
+#review-shot .note-id{display:grid;place-items:center;min-width:18px;height:18px;background:color-mix(in srgb,currentColor 13%,transparent);border-radius:50%;font-size:11px}
+#review-shot textarea{display:block;field-sizing:content;min-height:21px;max-height:105px;resize:vertical;font:13px/1.45 inherit;font-family:inherit;font-size:13px;line-height:1.45;color:#edf0f5;padding:0 0 0 25px;width:100%;background:transparent;border:0}
+#review-shot :is(button,#play){min-width:29px;min-height:29px;padding:4px 6px;font-size:13px}
+#review-shot .heading{padding:8px 84px 8px 12px;font-size:12px}
+#review-shot .track{display:flex;align-items:center;gap:12px;padding:3px 12px 0}
+#review-shot .clock{font-size:11px}
+#review-shot .rail{flex:1;position:relative;height:26px;--progress:0%}
+#review-shot .rail:before{content:"";position:absolute;inset:12px 0 auto;height:3px;border-radius:5px;background:linear-gradient(to right,var(--mr-focus) var(--progress),#454750 var(--progress))}
+#review-shot .rail:after{content:"";position:absolute;top:7px;left:var(--progress);transform:translateX(-50%);height:13px;width:3px;border-radius:4px;background:var(--mr-focus);pointer-events:none}
+#review-shot #pos{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:ew-resize}
+#review-shot .rail:focus-within{outline:1px solid var(--mr-focus)}
+#review-shot #ticks button{position:absolute;top:0;transform:translateX(-50%);min-width:0;width:14px;min-height:26px;padding:0;z-index:1;background:transparent}
+#review-shot #ticks button:before{content:"";width:8px;height:8px;background:var(--tint);transform:rotate(45deg);border-radius:1px;box-shadow:0 0 0 2px var(--mr-bg)}
+#review-shot #ticks button[aria-current=true]:before{outline:1px solid white;outline-offset:2px}
+#review-shot .dock{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:3px 10px 7px;gap:5px}
+#review-shot :is(.tools,.transport,.steps,.group){gap:1px}
+#review-shot .tools{flex-wrap:wrap;justify-content:center;margin-left:auto;gap:4px}
+#review-shot .split{height:15px;width:1px;background:#ffffff30;margin:0 4px}
+#review-shot :is(.caption,#index){display:none}
+#review-shot .counter{gap:4px;color:var(--mr-dim);font-size:12px;margin-left:6px}
+#review-shot #time{color:#fff;font-weight:550}
+#review-shot #play span{line-height:0}
+#review-shot :is(#play,#panel){color:var(--mr-focus)}
+#review-shot #panel[aria-expanded=true]{background:#83eed81c}
+#review-shot #pdf{font-size:12px}
+#review-shot button[data-ink]{width:24px;min-width:24px;padding:0}
+#review-shot [data-ink] svg{width:20px;height:20px}
+#review-shot [data-ink][aria-pressed=false] .ring{visibility:hidden}
+#review-shot .composer{padding:7px 12px;border-top:1px solid var(--mr-line)}
+#review-shot .composer input{flex:1;font-size:13px;min-height:29px;padding:2px 6px}
+#review-shot :is(input,textarea)::placeholder{color:var(--mr-dim)}
+#review-shot #send{padding:4px 10px;font-size:12px;color:#102d29;background:var(--mr-focus);font-weight:600}
+#review-shot #send:hover{background:#aaf3e4}
+#review-shot :is(#status:not(:empty),#cleanup){margin:0 12px 8px;white-space:normal;overflow-wrap:anywhere}
+@container(max-width:735px){
+ #review-shot .dock{justify-content:center}
+ #review-shot .tools{margin:0}
+ #review-shot .dimensions{display:none}
+}
+@container(max-width:580px){
+ #review-shot .workspace{display:block}
+ #review-shot #comments{contain:none;width:100%;max-height:200px;min-height:0}
+ #review-shot .split:not(.pdfsep){display:none}
+ #review-shot .composer{padding:6px;gap:3px}
+ #review-shot .counter{font-size:11px}
+}
+@media(pointer:coarse){#review-shot :is(button,#play,button[data-ink]){min-width:42px;min-height:42px}#review-shot .transport{flex-wrap:wrap}}
+</style>

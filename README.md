@@ -50,6 +50,36 @@ node plugins/media-review/skills/media-review/scripts/preference.cjs enable
 
 This edits only the marked block in `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`). Setup stops if it detects an existing Media Review command or a nonempty global `AGENTS.override.md`. Project instructions can take precedence.
 
+## Dock and comments
+
+Select the speech bubble beside the general comment field to open the comments panel. The counter shows the number of annotations. Choose a frame number to jump to it, then edit its comment in place. Close the panel to restore the full video width. On narrow screens the panel appears below the image.
+
+## Marked frames and PDF
+
+New previews and PDF reports use a dark background by default. This applies only to the review interface and report pages. Source colors are unchanged.
+
+Use the chevrons flanking **−1** and **+1** to jump through distinct annotated frames in chronological order. Navigation wraps around. Select a numbered comment to jump directly to its frame.
+
+Select **PDF** beside the eye icon to request a downloadable report in chat. Codex uses the original media, groups annotations by frame and includes comments and timestamps. With no annotations it exports the current frame. The first frame displays as 1 in the player and report. Excerpts use local frame numbers. Keep the original accessible until export finishes.
+
+PDF export additionally needs Python 3 with ReportLab and Arial or DejaVu Sans. These dependencies are only used during export. The player and cache tools require no Python.
+
+## Video preview storage
+
+New video previews can show **Delete previews older than 30 days…** below the comment field. The button requests a current report in chat. Confirm the selection before deletion. Existing previews are snapshots and may show an outdated button.
+
+Video builds reuse a small local yes/no result for 24 hours. On a cache miss the scan runs independently, checks up to 64 additional entries after the first match and reads at most 16 KiB per eligible HTML file. The button estimates logical file sizes from metadata. An incomplete scan shows a lower bound. Actual freed disk space can differ. If encoding finishes first, the result is available for the next preview. No periodic service runs during playback. Cleanup invalidates the saved result.
+
+Ask “How much space do my Media Review videos use?” or “Clean up video previews older than 60 days.” No automatic deletion runs. Embedded video previews are part of chat history. Deleting one permanently may break playback in that conversation.
+
+From a checkout, run this read-only report. Omit `--days 60` for the default 30 days since last modification.
+
+```sh
+node plugins/media-review/skills/media-review/scripts/cache.cjs --days 60
+```
+
+Check the listed paths. To permanently delete that selection, repeat the command with `--delete REPORT_ID` using the returned `reportId`. A changed selection requires a new report. The scan covers recognizable video preview HTML under `$CODEX_HOME/visualizations` (default `~/.codex/visualizations`). It skips stills, original videos and linked files. It does not measure Codex attachment storage.
+
 ## Updates
 
 On the first preview build and once 24 hours have elapsed since the previous attempt, the builder checks the latest stable GitHub Release for iDexFX/codex-media-review. It prints a notice to stderr if a newer stable version is available. The skill relays the notice in chat. Nothing is installed automatically.
@@ -75,7 +105,7 @@ Open a fresh chat after refreshing. If your client retains a cached version, res
 
 ## Scope
 
-Short, silent video previews and stills must fit the inline size limit. Use short excerpts for long clips. Frame numbers are estimates for variable frame rates. English and Russian controls are included. The host can request confirmation before sending feedback.
+Short, silent video previews and stills must fit the inline size limit. Use short excerpts for long clips. Frame numbers are estimates for variable frame rates. The interface defaults to English regardless of the chat language. Set `MEDIA_REVIEW_LANGUAGE=ru` for Russian controls when building a preview. With focus on a player button, Left and Right step through frames. Hold Shift to jump between marked frames. The host can request confirmation before sending feedback.
 
 ## Releases
 
