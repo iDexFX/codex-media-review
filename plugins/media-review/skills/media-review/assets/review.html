@@ -1,0 +1,137 @@
+<div id="review-shot">
+<style>
+#review-shot{container-type:inline-size}
+#review-shot .stage{position:relative;margin:8px 0 12px;border-radius:12px;overflow:hidden}
+#review-shot .stage>*{width:100%;display:block}
+#review-shot canvas{position:absolute;inset:0;height:100%;touch-action:none;cursor:crosshair}
+#review-shot .tools,#review-shot .group{display:flex;align-items:center;flex-wrap:wrap}
+#review-shot .tools{justify-content:center;gap:8px 12px;margin:12px auto 14px}
+#review-shot .group{gap:4px;justify-content:center}
+#review-shot .entry{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:8px;margin-block:8px}
+#review-shot #notes .entry{grid-template-columns:max-content minmax(0,1fr)}
+#review-shot .bar{max-width:920px;margin-inline:auto}
+#review-shot .split{height:16px;width:1px;background:var(--border)}
+@container(max-width:620px){#review-shot .split{display:none}}
+#review-shot .heading{display:flex;align-items:center;gap:10px;padding-right:76px}
+#review-shot .dimensions{white-space:nowrap}
+@container(max-width:805px){#review-shot .caption{display:none}#review-shot .tools{column-gap:10px}}
+@container(max-width:580px){#review-shot .dimensions{display:none}#review-shot .modes{flex-basis:100%}}
+#review-shot [hidden]{display:none}
+#review-shot .label{overflow-wrap:anywhere;max-width:100%}
+#review-shot .grow{flex:1;min-width:130px}
+</style>
+<div class="heading"><span class="text-small label"></span><span class="text-small text-muted dimensions"></span></div>
+<div class="stage"><canvas aria-label="Annotate frame"></canvas></div>
+<div class="movie" hidden>
+<div class="viz-row"><button class="btn" id="play">Play</button><button class="btn" id="prev" aria-label="Previous frame">−1</button><button class="btn" id="next" aria-label="Next frame">+1</button><span class="text-small tabular-nums">Frame <span id="time"></span></span><div class="grow"><label class="form-label sr-only" for="pos">Frame</label><input class="form-range" id="pos" type="range" min="0" value="0"></div></div>
+</div>
+<div class="bar">
+<div class="tools">
+<div class="group modes" role="group" aria-label="Tools">
+<button class="btn btn-ghost" data-mode="кисть" aria-label="Brush" data-tooltip="Brush" aria-pressed="true"><i data-lucide="pencil"></i><span class="caption">Brush</span></button>
+<button class="btn btn-ghost" data-mode="стрелка" aria-label="Arrow" data-tooltip="Arrow" aria-pressed="false"><i data-lucide="move-up-right"></i><span class="caption">Arrow</span></button>
+<button class="btn btn-ghost" data-mode="овал" aria-label="Ellipse" data-tooltip="Ellipse" aria-pressed="false"><i data-lucide="circle"></i><span class="caption">Ellipse</span></button>
+<button class="btn btn-ghost" data-mode="метка" aria-label="Pin" data-tooltip="Pin" aria-pressed="false"><i data-lucide="message-circle"></i><span class="caption">Pin</span></button>
+</div>
+<div aria-hidden="true" class="split"></div>
+<div class="group" role="group" aria-label="Color">
+<button class="btn btn-ghost" data-ink="red" aria-label="Red" data-tooltip="Red" aria-pressed="true"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--red)"/></svg></button>
+<button class="btn btn-ghost" data-ink="yellow" aria-label="Yellow" data-tooltip="Yellow" aria-pressed="false"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--yellow)"/></svg></button>
+<button class="btn btn-ghost" data-ink="green" aria-label="Green" data-tooltip="Green" aria-pressed="false"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--green)"/></svg></button>
+<button class="btn btn-ghost" data-ink="blue" aria-label="Blue" data-tooltip="Blue" aria-pressed="false"><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--blue)"/></svg></button>
+</div>
+<div aria-hidden="true" class="split"></div>
+<div class="group" role="group" aria-label="Actions">
+<button class="btn btn-ghost" id="undo" data-tooltip="Undo" aria-label="Undo"><i data-lucide="undo-2"></i></button>
+<button class="btn btn-ghost" id="redo" data-tooltip="Redo" aria-label="Redo"><i data-lucide="redo-2"></i></button>
+<button class="btn btn-ghost" id="eye" data-tooltip="Hide annotations" aria-label="Hide annotations" aria-pressed="false"><i data-lucide="eye-off"></i></button>
+</div>
+</div>
+<div id="notes"></div>
+<label class="form-label sr-only" for="general">General comment</label>
+<div class="entry"><input class="form-control" id="general" maxlength="1200" placeholder="What should change?">
+<button class="btn btn-primary" id="send"><i data-lucide="arrow-up"></i>Send to chat</button></div></div>
+<div class="text-small" id="status" aria-live="polite"></div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('review-shot'),q=x=>root.querySelector(x),meta=META_JSON
+const language=String(window.openai?.locale||document.documentElement.lang||navigator.language||'en').toLowerCase().split('-')[0]
+const ru={"Annotate frame": "Рисование поверх кадра", "Play": "Пуск", "Pause": "Пауза", "Previous frame": "Предыдущий кадр", "Next frame": "Следующий кадр", "Frame": "Кадр", "Tools": "Инструменты", "Brush": "Кисть", "Arrow": "Стрелка", "Ellipse": "Овал", "Pin": "Метка", "Color": "Цвет", "Red": "Красный", "Yellow": "Жёлтый", "Green": "Зелёный", "Blue": "Синий", "Actions": "Действия", "Undo": "Отменить", "Redo": "Повторить", "Hide annotations": "Скрыть пометки", "Show annotations": "Показать пометки", "General comment": "Общий комментарий", "What should change?": "Что изменить в кадре?", "Send to chat": "В чат", "Too many annotations. Send this batch first.": "Много пометок. Отправьте эту часть отдельно.", "Frame ": "кадр ", "Comment ": "Комментарий ", "Add a comment": "Комментарий", "Add an annotation or a comment first.": "Добавьте пометку или комментарий.", "Send feedback to this chat?": "Передать правки в этот чат?", "Could not send. Ask in chat to review your annotations.": "Отправка недоступна. Напишите в чате «посмотри пометки»."}
+const tr=text=>language==='ru'&&Object.hasOwn(ru,text)?ru[text]:text
+root.lang=language==='ru'?'ru':'en'
+if(root.lang==='ru'){
+ for(const el of root.querySelectorAll('[aria-label],[data-tooltip],[placeholder]')){
+  for(const key of ['aria-label','data-tooltip','placeholder'])if(el.hasAttribute(key))el.setAttribute(key,tr(el.getAttribute(key)))
+ }
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
+ while(walker.nextNode()){const n=walker.currentNode,k=n.data.trim();if(Object.hasOwn(ru,k))n.data=n.data.replace(k,tr(k))}
+}
+const media=document.createElement(meta.movie?'video':'img'),c=q('canvas'),g=c.getContext('2d'),msg=q('#status'),general=q('#general')
+q('.label').textContent=meta.name
+q('.dimensions').textContent=meta.width+' × '+meta.height
+let ink='red'
+root.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{ink=b.dataset.ink;root.querySelectorAll('[data-ink]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))})
+media.muted=true;media.playsInline=true;media.src='MEDIA_URI';c.before(media)
+c.width=meta.width;c.height=meta.height
+let mode='кисть',marks=[],redo=[],draft=null,hide=false,frame=0,last=''
+function seek(f){if(!meta.movie)return;media.pause();media.currentTime=Math.max(0,Math.min(+q('#pos').max,f))/meta.fps;sync()}
+function sync(){frame=Math.round(media.currentTime*meta.fps);q('#time').textContent=frame+1;q('#pos').value=frame;draw()}
+if(meta.movie){
+ q('.movie').hidden=false
+ media.onloadedmetadata=()=>{q('#pos').max=Math.max(0,Math.round(media.duration*meta.fps)-1);sync()}
+ q('#play').onclick=()=>media.paused?media.play():media.pause()
+ media.onplay=()=>{q('#play').textContent=tr('Pause');function tick(){sync();if(!media.paused)requestAnimationFrame(tick)}tick()}
+ media.onpause=()=>{q('#play').textContent=tr('Play');sync()}
+ q('#prev').onclick=()=>seek(frame-1);q('#next').onclick=()=>seek(frame+1);q('#pos').oninput=e=>seek(+e.target.value)
+}
+function draw(){
+ g.clearRect(0,0,c.width,c.height);if(hide)return
+ const k=c.width/Math.max(300,c.clientWidth)
+ ;(draft?[...marks,draft]:marks).forEach((m,i)=>{
+ if(m.frame!==frame)return
+ const [x,y]=m.xy[0],[u,v]=m.xy.at(-1),css=getComputedStyle(root)
+ g.strokeStyle=g.fillStyle=css.getPropertyValue('--'+m.color).trim()||css.color;g.lineWidth=k*2.7;g.lineJoin=g.lineCap='round';g.beginPath()
+ if(m.tool==='метка'){g.arc(x,y,11*k,0,7);g.fill();g.fillStyle=css.getPropertyValue('--background');g.fill();g.stroke();g.fillStyle=css.color;g.font='bold '+12*k+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(i+1,x,y);return}
+ if(m.tool==='овал')g.ellipse((x+u)/2,(y+v)/2,Math.abs(x-u)/2,Math.abs(y-v)/2,0,0,7)
+ else{g.moveTo(x,y);for(const p of m.xy)g.lineTo(...p)
+ if(m.tool==='стрелка'){const a=Math.atan2(v-y,u-x);for(const t of [a-.48,a+.48]){g.moveTo(u,v);g.lineTo(u-13*k*Math.cos(t),v-13*k*Math.sin(t))}}}
+ g.stroke()
+ })}
+function data(){return {source:meta,marks,comment:general.value}}
+function save(){const modelContent=data();last=JSON.stringify(modelContent);msg.textContent=''
+ if(new TextEncoder().encode(last).length>15000){msg.textContent=tr('Too many annotations. Send this batch first.');return}
+ window.openai?.setWidgetState?.({modelContent,privateContent:null})?.catch(()=>{})}
+function refresh(){
+ draw();q('#undo').disabled=!marks.length;q('#redo').disabled=!redo.length
+ q('#notes').replaceChildren()
+ marks.forEach((m,i)=>{if(m.tool!=='метка'&&!meta.movie)return
+ const row=document.createElement('div'),b=document.createElement('button'),input=document.createElement('input'),label=document.createElement('label')
+ row.className='entry';b.className='btn';b.textContent=(i+1)+' · '+(meta.movie?tr('Frame ')+(m.frame+1):tr('Pin'));b.onclick=()=>{seek(m.frame);input.focus()}
+ label.className='form-label sr-only';label.textContent=tr('Comment ')+(i+1);input.id='review-note-'+i;label.htmlFor=input.id;input.className='form-control';input.placeholder=tr('Add a comment');input.setAttribute('aria-label',tr('Comment ')+(i+1));input.maxLength=500;input.value=m.text;input.oninput=()=>{m.text=input.value;save()};row.append(b,input);q('#notes').append(label,row)})
+}
+function restore(s){const d=s?.modelContent;if(!d||d.source?.name!==meta.name||!Array.isArray(d.marks)||JSON.stringify(d)===last)return
+ marks=structuredClone(d.marks);general.value=d.comment;redo=[];last=JSON.stringify(d);refresh()}
+restore(window.openai?.widgetState);window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState))
+general.oninput=save
+general.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();q('#send').click()}}
+function point(e){let r=c.getBoundingClientRect();return [Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*c.width),Math.round(Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))*c.height)]}
+c.onpointerdown=e=>{if(e.button||draft)return;if(meta.movie){media.pause();sync()}if(hide)q('#eye').click();c.setPointerCapture(e.pointerId);draft={frame,tool:mode,color:ink,xy:[point(e)],text:''};draw()}
+function move(e){if(!draft||!c.hasPointerCapture(e.pointerId))return
+ const p=point(e),a=draft.xy,t=a.at(-1)
+ if(mode==='кисть'){if(Math.hypot(p[0]-t[0],p[1]-t[1])>c.width/330)a.push(p)}
+ else if(mode==='метка')a[0]=p;else a[1]=p;draw()}
+c.onpointermove=move;c.onpointercancel=()=>{draft=null;draw()}
+c.onpointerup=e=>{if(!draft)return;move(e);if(draft.xy.length===1)draft.tool='метка'
+ const focus=draft.tool==='метка';marks.push(draft);draft=null;redo=[];refresh();save();if(focus)Array.from(root.querySelectorAll('#notes input')).at(-1).focus()}
+root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;root.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))})
+q('#undo').onclick=()=>{if(marks.length)redo.push(marks.pop());refresh();save()}
+q('#redo').onclick=()=>{if(redo.length)marks.push(redo.pop());refresh();save()}
+q('#eye').onclick=e=>{hide=!hide;const b=e.currentTarget;b.setAttribute('aria-pressed',String(hide));b.dataset.tooltip=hide?tr('Show annotations'):tr('Hide annotations');b.setAttribute('aria-label',b.dataset.tooltip);draw()}
+q('#send').onclick=async e=>{if(!marks.length&&!general.value.trim()){msg.textContent=tr('Add an annotation or a comment first.');return}
+ const b=e.currentTarget;b.disabled=true
+ try{await window.openai.sendFollowUpMessage({title:tr('Send feedback to this chat?'),prompt:'Разбери мои пометки и учти их в следующей версии в рамках текущей задачи. Это не аппрув. Координаты в пикселях от левого верхнего угла, frame с нуля, стрелки от начала к концу. '+JSON.stringify(data())});msg.textContent=''}
+ catch{msg.textContent=tr('Could not send. Ask in chat to review your annotations.')}finally{b.disabled=false}}
+new ResizeObserver(draw).observe(c);refresh()
+})()
+</script>

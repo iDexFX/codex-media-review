@@ -1,0 +1,10 @@
+{
+  "name": "idexfx-tools",
+  "interface": {"displayName": "iDexFX Tools"},
+  "plugins": [{
+    "name": "media-review",
+    "source": {"source": "local", "path": "./plugins/media-review"},
+    "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"},
+    "category": "Creative"
+  }]
+}

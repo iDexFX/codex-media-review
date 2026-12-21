@@ -1,0 +1,4 @@
+interface:
+  display_name: "Media Review"
+  short_description: "Annotate images and video frames in chat"
+  default_prompt: "Use $media-review to show this frame for visual feedback."
