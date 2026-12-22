@@ -142,13 +142,37 @@ func middlePan(_ c:Overlay) throws {
         try check(r.notes.frame==0,"previous")
         r.jump(1);try wait({!r.seeking},"next mark")
         try check(r.notes.frame==70,"next")
+        let originalStage=d.stage.frame, originalArea=c.area, originalWindow=r.window.frame
+        try check(d.status.isHidden && d.send.frame.maxY==d.bounds.height-6,"compact footer")
         r.togglePanel();d.layoutSubtreeIfNeeded()
+        try check(d.stage.frame==originalStage && c.area==originalArea,"comments preserve video")
         try check(d.rows.count==5 && !d.sidebar.isHidden,"sidebar")
+        if d.extraWidth>0 {
+            try check(d.sidebar.frame.minX==d.stage.frame.maxX && d.sidebar.frame.height==d.bounds.height,"dedicated comments space")
+        }
         let prior=c.area
-        d.rows.first!.note.begin?()
-        d.layoutSubtreeIfNeeded()
-        try check(!r.seeking && r.notes.frame==70 && c.area==prior,"editing another row does not move the playhead")
-        r.focus(first.id);try wait({!r.seeking},"select pin")
+        func clickRow(_ view:NSView) throws {
+            view.scrollToVisible(view.bounds); d.layoutSubtreeIfNeeded()
+            let pt=view.convert(CGPoint(x:view.bounds.midX,y:view.bounds.midY),to:nil)
+            func event(_ type:NSEvent.EventType)->NSEvent {
+                NSEvent.mouseEvent(with:type,location:pt,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:r.window.windowNumber,context:nil,eventNumber:1,clickCount:1,pressure:1)!
+            }
+            guard let target=d.hitTest(d.superview!.convert(pt,from:nil)) else {throw Problem("Missing click target")}
+            if view is Field {NSApp.postEvent(event(.leftMouseUp),atStart:true)}
+            target.mouseDown(with:event(.leftMouseDown))
+            try wait({!r.seeking},"comment click")
+        }
+        let row=d.rows.first!
+        try check(row.hitTest(row.convert(CGPoint(x:row.remove.frame.midX,y:row.remove.frame.midY),to:row.superview)) === row.remove,"delete remains separate")
+        try clickRow(row.label)
+        try check(r.notes.frame==0 && r.selected==first.id,"annotation number seeks")
+        try clickRow(d.rows.last!.note)
+        try check(r.notes.frame==70,"text seeks to last frame")
+        try clickRow(d.rows[1])
+        try check(r.notes.frame==0 && r.selected==d.rows[1].id,"background click selects comment")
+        try clickRow(d.rows.last!.note)
+        try clickRow(row.note)
+        try check(r.notes.frame==0 && r.selected==first.id && c.area==prior,"text click seeks before editing")
         guard let sidebarEditor=d.rows.first!.note.currentEditor() as? NSTextView else {throw Problem("No sidebar editor")}
         sidebarEditor.insertText("Review test · Пример",replacementRange:NSRange(location:0,length:(sidebarEditor.string as NSString).length))
         r.window.makeFirstResponder(c)
@@ -163,6 +187,7 @@ func middlePan(_ c:Overlay) throws {
         try check(!d.send.isEnabled,"navigation alone cannot resend unchanged comments")
         r.lastSent=nil;r.refreshSend()
         r.togglePanel();d.layoutSubtreeIfNeeded()
+        try check(r.window.frame==originalWindow && d.stage.frame==originalStage,"restore window")
         try check(d.local.stringValue=="Review test · Пример","inline sync")
         r.toggleDock();d.layoutSubtreeIfNeeded();try check(!c.editing && d.send.isHidden,"collapse")
         try middlePan(c)
@@ -171,6 +196,18 @@ func middlePan(_ c:Overlay) throws {
         d.layoutSubtreeIfNeeded()
         try check(d.local.bounds.width>110 && !d.inline.frame.intersects(d.scope.frame) && !d.scope.frame.intersects(d.send.frame),"compact controls fit")
         try snap(d,root.appendingPathComponent("narrow.png"))
+        let narrowStage=d.stage.frame
+        r.togglePanel()
+        try check(d.stage.frame==narrowStage,"narrow layout keeps toolbar rows")
+        r.togglePanel()
+        if let screen=r.window.screen {
+            r.window.setContentSize(NSSize(width:screen.visibleFrame.width,height:530))
+            d.layoutSubtreeIfNeeded()
+            let wideStage=d.stage.frame
+            r.togglePanel()
+            try check(d.extraWidth==0 && !d.sidebar.isHidden && d.stage.frame==wideStage,"overlay at screen width")
+            r.togglePanel()
+        }
         try check(r.flush(),"flush")
         let restored=try Notes.restore(path,count:71)
         try check(restored==r.notes,"persistence")
@@ -214,6 +251,9 @@ func middlePan(_ c:Overlay) throws {
         single.window.orderFront(nil);single.dock.layoutSubtreeIfNeeded()
         try middlePan(single.canvas)
         let beforeStill=single.canvas.area
+        single.togglePanel()
+        try check(single.canvas.area==beforeStill && single.dock.sidebar.isHidden==false,"comments preserve image")
+        single.togglePanel()
         single.dock.addComment.fire?()
         single.dock.layoutSubtreeIfNeeded()
         try check(single.canvas.area==beforeStill && !single.dock.inline.isHidden,"still note keeps pan and scale")

@@ -94,6 +94,7 @@ final class Button:NSButton {
 
 final class Field:NSTextField,NSTextFieldDelegate {
     var edit:((String)->Void)?
+    var onClick:(()->Void)?
     var begin:(()->Void)?
     var finish:(()->Void)?
     private var initial=""
@@ -106,6 +107,10 @@ final class Field:NSTextField,NSTextFieldDelegate {
         font=NSFont.systemFont(ofSize:13);textColor=C.text;delegate=self
     }
     required init?(coder:NSCoder){fatalError()}
+    override func mouseDown(with event:NSEvent){
+        onClick?()
+        super.mouseDown(with:event)
+    }
     func controlTextDidBeginEditing(_ obj:Notification){initial=stringValue;begin?()}
     func controlTextDidChange(_ obj:Notification){edit?(stringValue)}
     func control(_ control:NSControl,textView:NSTextView,doCommandBy command:Selector)->Bool{

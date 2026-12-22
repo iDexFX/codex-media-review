@@ -20,6 +20,11 @@ final class NoteRow:Surface {
         addSubview(jump);addSubview(remove);addSubview(note);addSubview(label)
     }
     required init?(coder:NSCoder){fatalError()}
+    override func hitTest(_ point:NSPoint)->NSView? {
+        let hit=super.hitTest(point)
+        return hit === label ? self:hit
+    }
+    override func mouseDown(with event:NSEvent){jump.fire?()}
     override func layout(){
         super.layout()
         jump.place(2,2,111,28)
@@ -30,7 +35,7 @@ final class NoteRow:Surface {
 }
 final class Dock:Surface {
     let stage=Stage(frame:.zero)
-    let collapse=Button("chevron.up","Hide tools (Esc)","Collapse")
+    let collapse=Button("chevron.up","Hide review tools (R)","Collapse")
     let nameLabel=Label("",13,C.text,.medium)
     let details=Label()
     let zoomOut=Button("minus.magnifyingglass","Zoom out (−)")
@@ -63,7 +68,6 @@ final class Dock:Surface {
     let addComment=Button("plus","Add a comment here (N)","Comment")
     let send=Button("arrow.up","Send to original chat (⌘Return)","Send to chat")
     let status=Label("",11.5)
-    let destination=Label("",11.5)
     let sidebar=Surface(frame:.zero)
     let close=Button("xmark","Close comments")
     let commentTitle=Label("Comments",13,C.text,.semibold)
@@ -83,6 +87,8 @@ final class Dock:Surface {
     let video:Bool
     var expanded=true
     var panelOpen=false
+    var extraWidth:CGFloat=0
+    static let sidebarWidth:CGFloat=300
     var numberLabel=""
     var markLabel=""
     var hasInline=false
@@ -104,9 +110,8 @@ final class Dock:Surface {
         rail.count=media.count
         currentFrameLabel.font=mono(11);totalFramesLabel.font=mono(11);counter.font=mono(12)
         totalFramesLabel.alignment = .right;totalFramesLabel.stringValue=String(media.count)
-        destination.stringValue=media.session.thread==nil ? "Local review" : "To   ·   "+media.session.title
-        destination.toolTip=media.session.thread
-        destination.alignment = .right
+        send.toolTip="Send to "+media.session.title+" (⌘Return)"
+        rail.toolTip="Drag to scrub · Left / Right to step · Shift + Left / Right for marked frames"
         send.primary=true
         if media.session.thread==nil {send.icon="doc.on.doc";send.caption="Copy notes";send.toolTip="Copy feedback. This file was opened without a conversation."}
         entry.background=C.soft;entry.radius=8;entry.addSubview(general);entry.addSubview(entire)
@@ -125,7 +130,7 @@ final class Dock:Surface {
         if !media.audio {mute.icon="speaker.slash";mute.toolTip="No audio track"}
         for d in dividers {d.background=C.line}
         let header:[NSView]=[collapse,nameLabel,details,zoomOut,zoomIn,zoom,fitButton,hand,full]
-        let foot:[NSView]=[stage,rail,currentFrameLabel,totalFramesLabel,entry,send,panel,status,destination,sidebar,inline,scope,addComment]
+        let foot:[NSView]=[stage,rail,currentFrameLabel,totalFramesLabel,entry,send,panel,status,sidebar,inline,scope,addComment]
         for item in header+foot+transport+bar+dividers{addSubview(item)}
         for item in [close,commentTitle,scroll,empty] as [NSView]{sidebar.addSubview(item)}
         for item in [badge,local,remove,previousMark,nextMark] as [NSView]{inline.addSubview(item)}
@@ -155,27 +160,29 @@ final class Dock:Surface {
     func refresh(){needsLayout=true}
     override func layout(){
         super.layout()
-        let w=bounds.width,h=bounds.height
+        let h=bounds.height
+        let w=bounds.width-extraWidth
         guard w>0,h>0 else{return}
         let sidebarOn=expanded && panelOpen
-        let side:CGFloat=sidebarOn ? min(338,max(250,w*0.26)):0
+        let side=extraWidth>0 ? extraWidth:Self.sidebarWidth
         let showInline=hasInline && expanded && !showGeneral && !playing
         let two=video && expanded && w<894
         let hasTimeline=video
-        let footer:CGFloat=expanded ? 79:0
+        let footer:CGFloat=expanded ? 52:0
         let barHeight:CGFloat=(expanded || video) ? (two ? 80:42):0
         let railHeight:CGFloat=hasTimeline ? 28:0
         // Playback, drawing and editing all share a single, fixed-height footer.
         let sh=h-42-footer-barHeight-railHeight
         let barY=sh+42+railHeight
-        stage.place(0,0,w-side,sh)
+        stage.place(0,0,w,sh)
         sidebar.isHidden = !sidebarOn
         if sidebarOn {
-            sidebar.place(w-side,0,side,sh)
+            let sideHeight=extraWidth>0 ? h:sh
+            sidebar.place(bounds.width-side,0,side,sideHeight)
             close.place(8,7,30,30);commentTitle.place(44,14,side-52,20)
-            scroll.place(0,44,side,sh-44)
+            scroll.place(0,44,side,sideHeight-44)
             empty.place(16,54,side-24,22)
-            list.place(0,0,side,max(sh-44,CGFloat(rows.count)*69))
+            list.place(0,0,side,max(sideHeight-44,CGFloat(rows.count)*69))
             for (i,row) in rows.enumerated(){row.place(10,CGFloat(i)*69,side-26,62)}
         }
         let y=sh+5
@@ -184,9 +191,13 @@ final class Dock:Surface {
         fitButton.place(w-117,y,40,32)
         zoomIn.place(w-150,y,32,32);zoom.place(w-207,y,56,32);zoomOut.place(w-240,y,32,32)
         let dx:CGFloat=w>800 ? 188:0
-        details.isHidden=dx==0;details.alignment = .right
+        details.alignment = .right
         details.place(w-254-dx,y+8,dx,20)
         nameLabel.alignment = .right
+        status.isHidden=status.stringValue.isEmpty
+        nameLabel.isHidden = !status.isHidden
+        details.isHidden = dx==0 || !status.isHidden
+        status.place(116,y+7,w-367,20)
         nameLabel.place(116,y+7,w-381-dx,20)
         for v in [rail,currentFrameLabel,totalFramesLabel] as [NSView] {v.isHidden = !video}
         if hasTimeline {
@@ -223,15 +234,15 @@ final class Dock:Surface {
         inline.isHidden = !showInline
         entry.isHidden = !expanded || !showGeneral
         addComment.isHidden = !expanded || showInline || showGeneral
-        for v in [panel,send,status,destination,scope] as [NSView] {v.isHidden = !expanded}
+        for v in [panel,send,scope] as [NSView] {v.isHidden = !expanded}
         if expanded {
-            panel.place(12,h-72,66,38)
+            panel.place(12,h-45,66,38)
             let scopeWidth:CGFloat=w<720 ? 95:112
             let fieldWidth=w-246-scopeWidth-6
-            scope.place(85+fieldWidth+4,h-71,scopeWidth,36)
+            scope.place(85+fieldWidth+4,h-44,scopeWidth,36)
             updateScope()
             if showInline {
-                inline.place(85,h-72,fieldWidth,38)
+                inline.place(85,h-45,fieldWidth,38)
                 let compact=fieldWidth<398
                 let tag:CGFloat=compact ? 46:119
                 badge.stringValue=compact ? numberLabel:markLabel
@@ -244,17 +255,13 @@ final class Dock:Surface {
                 nextMark.place(fieldWidth-64,3,30,32)
                 remove.place(fieldWidth-34,3,32,32)
             } else if showGeneral {
-                entry.place(85,h-72,fieldWidth,38)
+                entry.place(85,h-45,fieldWidth,38)
                 entire.place(10,10,86,20)
                 general.place(99,10,fieldWidth-110,20)
             } else {
-                addComment.place(85,h-72,min(212,fieldWidth),38)
+                addComment.place(85,h-45,min(212,fieldWidth),38)
             }
-            send.place(w-153,h-73,141,40)
-            let d=min(315,w*0.375)
-            status.lineBreakMode = .byTruncatingTail
-            status.place(17,h-26,w-40-d,18)
-            destination.place(w-18-d,h-26,d,18)
+            send.place(w-153,h-46,141,40)
         }
     }
 }

@@ -36,7 +36,7 @@ final class Review:NSObject,NSWindowDelegate {
         dock=Dock(media)
         let visible=NSScreen.main?.visibleFrame.size ?? CGSize(width:1440,height:900)
         let w=min(1140,visible.width*0.90)
-        let h=min(max(560,w*media.size.height/media.size.width+(media.isVideo ? 191:163)),visible.height*0.90)
+        let h=min(max(560,w*media.size.height/media.size.width+(media.isVideo ? 164:136)),visible.height*0.90)
         window=ReviewWindow(contentRect:boxAt(0,0,w,h),styleMask:[.titled,.resizable,.closable,.miniaturizable],backing:.buffered,defer:false)
         super.init()
         selected=notes.marks.last(where:{$0.frame==notes.frame})?.id
@@ -86,11 +86,18 @@ final class Review:NSObject,NSWindowDelegate {
     }
     func show(){ window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true);window.makeFirstResponder(canvas) }
     func report(_ value:String,bad:Bool=false) {
+        if value.hasPrefix("Queued") || value.hasPrefix("PDF saved") || value=="Feedback copied" {
+            DispatchQueue.main.asyncAfter(deadline:.now()+5){ [weak self] in
+                guard let self,!self.closed,self.dock.status.stringValue==value else{return}
+                self.idleStatus()
+            }
+        }
         dock.status.stringValue=value;dock.status.toolTip=value
-        dock.status.textColor=bad ? Ink.red.color:C.dim
+        dock.status.textColor=bad ? Ink.red.color:C.text
+        dock.refresh()
     }
     func idleStatus(){
-        report(media.isVideo ? "Space  Play    ·    ← →  Step    ·    Shift ← →  Marks    ·    N  Note" : "B  Brush    ·    A  Arrow    ·    E  Ellipse    ·    P  Pin    ·    N  Note")
+        report("")
     }
     func scheduleSave(){
         scheduled?.cancel()
@@ -197,19 +204,54 @@ final class Review:NSObject,NSWindowDelegate {
     func visibility(){canvas.hiddenMarks.toggle();refresh()}
     func toggleDock(){
         window.makeFirstResponder(canvas)
+        if dock.expanded && dock.panelOpen {togglePanel()}
         dock.expanded.toggle()
         canvas.editing=dock.expanded
         window.invalidateCursorRects(for:canvas)
         dock.collapse.icon=dock.expanded ? "chevron.up":"pencil"
         dock.collapse.caption=dock.expanded ? "Collapse":"Review"
-        dock.collapse.toolTip=dock.expanded ? "Hide review tools":"Show review tools"
+        dock.collapse.toolTip=dock.expanded ? "Hide review tools (R)":"Show review tools (R)"
         if dock.expanded {pause()}
         refresh()
+    }
+    private var shiftedLeft:CGFloat=0
+    private func reserveCommentsSpace() {
+        guard !window.styleMask.contains(.fullScreen), let screen=window.screen else{return}
+        let visible=screen.visibleFrame
+        var rect=window.frame
+        let extra=min(Dock.sidebarWidth,floor(visible.width-rect.width))
+        guard extra>=250 else{return}
+        shiftedLeft=max(0,rect.maxX+extra-visible.maxX)
+        rect.origin.x -= shiftedLeft
+        rect.size.width += extra
+        dock.extraWidth=extra
+        window.contentMinSize.width=610+extra
+        window.setFrame(rect,display:true)
+    }
+    private func releaseCommentsSpace() {
+        guard dock.extraWidth>0 else{return}
+        var rect=window.frame
+        rect.size.width -= dock.extraWidth
+        rect.origin.x += shiftedLeft
+        if let visible=window.screen?.visibleFrame {
+            rect.origin.x=max(visible.minX,min(rect.minX,visible.maxX-rect.width))
+        }
+        dock.extraWidth=0
+        shiftedLeft=0
+        window.contentMinSize.width=610
+        window.setFrame(rect,display:true)
+    }
+    func windowWillEnterFullScreen(_ notification:Notification) {
+        releaseCommentsSpace()
+    }
+    func windowDidExitFullScreen(_ notification:Notification) {
+        if dock.panelOpen {reserveCommentsSpace()}
     }
     func togglePanel(){
         window.makeFirstResponder(canvas)
         dock.showGeneral=false
         dock.panelOpen.toggle()
+        if dock.panelOpen {reserveCommentsSpace()} else {releaseCommentsSpace()}
         refresh();dock.layoutSubtreeIfNeeded()
         if dock.panelOpen,let row=dock.rows.first(where:{$0.id==selected}) {row.scrollToVisible(row.bounds)}
     }
@@ -325,7 +367,7 @@ final class Review:NSObject,NSWindowDelegate {
         guard let idx=marks.firstIndex(where:{$0.id==selected}) else{return}
         focus(marks[(idx+marks.count+step)%marks.count].id)
     }
-    func focus(_ id:UUID,edit:Bool=true){
+    func focus(_ id:UUID,edit:Bool=true,reveal:Bool=true){
         guard let mark=notes.marks.first(where:{$0.id==id}) else{return}
         window.makeFirstResponder(canvas)
         pause()
@@ -337,7 +379,7 @@ final class Review:NSObject,NSWindowDelegate {
         dock.layoutSubtreeIfNeeded()
         if dock.panelOpen {
             if let row=dock.rows.first(where:{$0.id==id}){
-                row.scrollToVisible(row.bounds)
+                if reveal {row.scrollToVisible(row.bounds)}
                 if edit {window.makeFirstResponder(row.note)}
             }
         }else if edit {window.makeFirstResponder(dock.local)}
@@ -353,16 +395,8 @@ final class Review:NSObject,NSWindowDelegate {
             let id=m.id
             row.jump.fire={ [weak self] in self?.focus(id) }
             row.remove.fire={ [weak self] in self?.remove(id) }
-            row.note.begin={ [weak self] in
-                guard let self else{return}
-                self.pause()
-                // Only an explicit click on the frame label should navigate.
-                if self.notes.frame == m.frame {
-                    self.dock.showGeneral=false
-                    self.selected=id
-                    self.refresh()
-                }
-            }
+            // Navigate before AppKit places the caret, even without typing.
+            row.note.onClick={ [weak self] in self?.focus(id,edit:false,reveal:false) }
             row.note.edit={ [weak self] in self?.edit(id,$0) }
             d.list.addSubview(row)
             d.rows.append(row)
