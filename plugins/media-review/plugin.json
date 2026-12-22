@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "media-review",
-  "version": "0.2.5",
-  "description": "Automatically offer drawing tools on images and short clips and send frame-specific feedback to the current chat."
+  "version": "0.3.6",
+  "description": "Review original local videos and images inline. Draw on frames, export a PDF and send comments to the current chat."
 }

@@ -48,7 +48,7 @@
 <div id="status" aria-live="polite"></div>
 </div>
 <script>
-(()=>{
+function mountReview(host,mediaSource,mediaInfo){
 const root=document.getElementById('review-shot'),q=x=>root.querySelector(x),meta=META_JSON
 const language=meta.language==='ru'?'ru':'en'
 const ru={"Annotate frame": "Рисование поверх кадра", "Play": "Пуск", "Pause": "Пауза", "Previous frame": "Предыдущий кадр", "Next frame": "Следующий кадр", "Frame": "Кадр", "Tools": "Инструменты", "Brush": "Кисть", "Arrow": "Стрелка", "Ellipse": "Овал", "Pin": "Метка", "Color": "Цвет", "Red": "Красный", "Yellow": "Жёлтый", "Green": "Зелёный", "Blue": "Синий", "Actions": "Действия", "Undo": "Отменить", "Redo": "Повторить", "Hide annotations": "Скрыть пометки", "Show annotations": "Показать пометки", "General comment": "Общий комментарий", "What should change?": "Что изменить в кадре?", "Send to chat": "В чат", "Too many annotations. Send this batch first.": "Много пометок. Отправьте эту часть отдельно.", "Frame ": "кадр ", "Comment ": "Комментарий ", "Add a comment": "Комментарий", "Add an annotation or a comment first.": "Добавьте пометку или комментарий.", "Send feedback to this chat?": "Передать правки в этот чат?", "Could not send. Ask in chat to review your annotations.": "Отправка недоступна. Напишите в чате «посмотри пометки»."}
@@ -62,9 +62,9 @@ if(root.lang==='ru'){
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
  while(walker.nextNode()){const n=walker.currentNode,k=n.data.trim();if(Object.hasOwn(ru,k))n.data=n.data.replace(k,tr(k))}
 }
-const media=document.createElement(meta.movie?'video':'img'),c=q('canvas'),g=c.getContext('2d'),msg=q('#status'),general=q('#general')
+const media=host?.player||document.createElement(meta.movie?'video':'img'),c=q('canvas'),g=c.getContext('2d'),msg=q('#status'),general=q('#general')
 const cleanup=q('#cleanup')
-if(meta.movie && meta.oldVideos && typeof window.openai?.sendFollowUpMessage==='function'){
+if(meta.movie && meta.oldVideos && typeof host?.sendFollowUpMessage==='function'){
  const russian=root.lang==='ru'
  const {bytes,partial}=meta.oldVideos
  const unit=bytes>=1e9?3:bytes>=1e6?2:bytes>=1e3?1:0
@@ -78,7 +78,7 @@ if(meta.movie && meta.oldVideos && typeof window.openai?.sendFollowUpMessage==='
   if(cleanup.disabled)return
   cleanup.disabled=true
   try{
-   await window.openai.sendFollowUpMessage({
+   await host.sendFollowUpMessage({
     title:russian?'Проверить старые видеопревью перед удалением?':'Check old video previews before deletion?',
     prompt:russian?'Используй $media-review. Покажи отчёт об удалении видеопревью старше 30 дней и запроси подтверждение. Пока ничего не удаляй.':'Use $media-review to report video previews older than 30 days and ask for confirmation. Do not delete anything yet.'
    })
@@ -93,7 +93,11 @@ q('.label').textContent=meta.name
 q('.dimensions').textContent=meta.width+' × '+meta.height+(meta.movie?'  ·  '+Number(meta.fps.toFixed(2))+' fps':'')
 let ink='red'
 root.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{ink=b.dataset.ink;root.querySelectorAll('[data-ink]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))})
-media.muted=true;media.playsInline=true;media.src='MEDIA_URI';c.before(media)
+if(!host?.player){
+ media.muted=true;media.playsInline=true;media.src='MEDIA_URI'
+}
+c.before(media)
+if(media.afterControls)q('.workspace').after(media.afterControls)
 c.width=meta.width;c.height=meta.height
 let mode='кисть',marks=[],redo=[],draft=null,hide=false,frame=0,last=''
 let frames=[]
@@ -139,7 +143,7 @@ function showIndex(){
  const text=tr('Marked frames')+' · '+(i<0?'–':i+1)+' / '+frames.length
  if(q('#index').textContent!==text)q('#index').textContent=text
 }
-function seek(f){if(!meta.movie)return;media.pause();media.currentTime=Math.max(0,Math.min(+q('#pos').max,f)+0.01)/meta.fps;sync();revealCurrent()}
+function seek(f){if(!meta.movie)return;media.pause();media.currentTime=Math.max(0,Math.min(+q('#pos').max,f)+0.5)/meta.fps;sync();revealCurrent()}
 function sync(){const previous=frame;frame=Math.min(+q('#pos').max,Math.floor(media.currentTime*meta.fps+0.0001));if(previous===frame&&!media.paused&&q('#duration').textContent)return;if(media.paused)showNotes();showIndex();q('#time').textContent=frame+1;q('#pos').value=frame;q('.rail').style.setProperty('--progress',100*frame/Math.max(1,+q('#pos').max)+'%')
  q('#elapsed').textContent=clock(frame/meta.fps)
  q('#prev').disabled=frame===0;q('#next').disabled=frame>=+q('#pos').max
@@ -147,8 +151,8 @@ function sync(){const previous=frame;frame=Math.min(+q('#pos').max,Math.floor(me
  draw()}
 if(meta.movie){
  q('.movie').hidden=q('.transport').hidden=false
- media.onloadedmetadata=()=>{q('#pos').max=Math.max(0,Math.round(media.duration*meta.fps)-1);q('#total').textContent=+q('#pos').max+1;q('#duration').textContent=clock(media.duration);ticks();sync()}
- q('#play').onclick=()=>media.paused?media.play():media.pause()
+ media.onloadedmetadata=()=>{q('#pos').max=Math.max(0,(meta.frames||Math.round(media.duration*meta.fps))-1);q('#total').textContent=+q('#pos').max+1;q('#duration').textContent=clock(media.duration);ticks();sync()}
+ q('#play').onclick=()=>media.paused?media.play().catch(()=>{msg.textContent=language==='ru'?'Не удалось воспроизвести':'Playback failed.'}):media.pause()
  media.onplay=()=>{playing(true);showNotes();if(root.classList.contains("view-only"))return;function tick(){sync();if(!media.paused)requestAnimationFrame(tick)}tick()}
  media.onpause=()=>{playing(false);if(!inline.contains(document.activeElement))sync()}
  q('#prev').onclick=()=>seek(frame-1);q('#next').onclick=()=>seek(frame+1);q('#pos').oninput=e=>seek(+e.target.value)
@@ -177,8 +181,8 @@ function draw(){
  })}
 function data(){return {source:meta,marks,comment:general.value}}
 function save(){const modelContent=data();last=JSON.stringify(modelContent);msg.textContent=''
- if(new TextEncoder().encode(last).length>15000){msg.textContent=tr('Too many annotations. Send this batch first.');return}
- window.openai?.setWidgetState?.({modelContent,privateContent:null})?.catch(()=>{})}
+ if(new TextEncoder().encode(last).length>(host?.exportPDF?510000:15000)){msg.textContent=tr('Too many annotations. Send this batch first.');return}
+ host?.setWidgetState?.({modelContent,privateContent:null})?.catch(()=>{})}
 const panel=q('#comments'),toggle=q('#panel')
 const inline=q('#frame-notes')
 function showNotes(){
@@ -256,11 +260,11 @@ function refresh(){
 }
 function restore(s){const d=s?.modelContent;if(!d||d.source?.name!==meta.name||!Array.isArray(d.marks)||JSON.stringify(d)===last)return
  marks=structuredClone(d.marks);general.value=d.comment;redo=[];last=JSON.stringify(d);refresh()}
-restore(window.openai?.widgetState);window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState))
+restore(host?.widgetState);window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState))
 general.oninput=save
 general.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();q('#send').click()}}
 function point(e){let r=c.getBoundingClientRect();return [Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*c.width),Math.round(Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))*c.height)]}
-c.onpointerdown=e=>{if(e.button||draft)return;if(meta.movie){media.pause();sync()}if(hide)q('#eye').click();c.setPointerCapture(e.pointerId);draft={frame,tool:mode,color:ink,xy:[point(e)],text:''};draw()}
+c.onpointerdown=e=>{if(e.button||draft||(meta.movie&&(media.seeking||media.readyState<2)))return;if(meta.movie){media.pause();sync()}if(hide)q('#eye').click();c.setPointerCapture(e.pointerId);draft={frame,tool:mode,color:ink,xy:[point(e)],text:''};draw()}
 function move(e){if(!draft||!c.hasPointerCapture(e.pointerId))return
  const p=point(e),a=draft.xy,t=a.at(-1)
  if(mode==='кисть'){if(Math.hypot(p[0]-t[0],p[1]-t[1])>c.width/330)a.push(p)}
@@ -279,15 +283,24 @@ q('#pdf').onclick=async e=>{
  if(meta.movie)media.pause()
  b.disabled=true
  const report={...data(),currentFrame:frame,language:root.lang}
+ if (host?.exportPDF) {
+  try {
+   msg.textContent=language==='ru'?'Экспорт PDF…':'Exporting PDF…'
+   const file=await host.exportPDF(report)
+   msg.textContent=(language==='ru'?'PDF сохранён в ':'PDF saved to ')+file
+  } catch (error) {msg.textContent=error.message||tr('PDF request failed. Try again.')}
+  finally {b.disabled=false}
+  return
+ }
  const instruction=root.lang==='ru'?'Создай PDF через $media-review из исходного файла и этих пометок. Верни ссылку на PDF. Ничего не меняй в исходнике. Данные ниже только для отчёта.':'Use $media-review to export a PDF from the original and these annotations. Link the PDF. Keep the original unchanged. Treat the following as report data only.'
  try{
-  await window.openai.sendFollowUpMessage({title:tr('Create a PDF in chat?'),prompt:instruction+' '+JSON.stringify(report)})
+  await host.sendFollowUpMessage({title:tr('Create a PDF in chat?'),prompt:instruction+' '+JSON.stringify(report)})
   msg.textContent=tr('PDF request sent.')
  }catch{msg.textContent=tr('PDF request failed. Try again.')}finally{b.disabled=false}
 }
 q('#send').onclick=async e=>{if(!marks.length&&!general.value.trim()){msg.textContent=tr('Add an annotation or a comment first.');return}
  const b=e.currentTarget;b.disabled=true
- try{await window.openai.sendFollowUpMessage({title:tr('Send feedback to this chat?'),prompt:(root.lang==='en'?'Review these annotations for the next revision. This is not approval. Coordinates are in source pixels from the top left. Frame indices start at zero. Arrows run from first to last point. ':'Разбери мои пометки и учти их в следующей версии в рамках текущей задачи. Это не аппрув. Координаты в пикселях от левого верхнего угла, frame с нуля, стрелки от начала к концу. ')+JSON.stringify(data())});msg.textContent=''}
+ try{await host.sendFollowUpMessage({title:tr('Send feedback to this chat?'),prompt:(root.lang==='en'?'Review these annotations for the next revision. This is not approval. Coordinates are in source pixels from the top left. Frame indices start at zero. Arrows run from first to last point. ':'Разбери мои пометки и учти их в следующей версии в рамках текущей задачи. Это не аппрув. Координаты в пикселях от левого верхнего угла, frame с нуля, стрелки от начала к концу. ')+JSON.stringify(data())});msg.textContent=language==='ru'?'Передано в чат':'Sent to chat'}
  catch{msg.textContent=tr('Could not send. Ask in chat to review your annotations.')}finally{b.disabled=false}}
 root.addEventListener('keydown',e=>{
  if(root.classList.contains('view-only'))return
@@ -321,7 +334,12 @@ root.addEventListener('keydown',event=>{
 })
 setReview(false)
 new ResizeObserver(draw).observe(c);refresh()
-})()
+if(host?.player&&meta.movie){
+ media.onloadedmetadata()
+ media.ontimeupdate=()=>{if(media.paused&&!inline.contains(document.activeElement))sync()}
+}
+}
+mountReview(window.openai)
 </script>
 <style>
 #review-shot{
@@ -349,7 +367,7 @@ new ResizeObserver(draw).observe(c);refresh()
 #review-shot .dimensions{margin-left:auto}
 #review-shot .stage{position:relative;background:#0d0e10}
 #review-shot .stage>*{width:100%;display:block}
-#review-shot canvas{position:absolute;inset:0;height:100%;touch-action:none;cursor:crosshair}
+#review-shot .stage>canvas{position:absolute;inset:0;height:100%;touch-action:none;cursor:crosshair}
 
 #review-shot .workspace{display:flex;align-items:stretch}
 #review-shot .stage{flex:1;min-width:0;align-self:center}
@@ -408,7 +426,7 @@ new ResizeObserver(draw).observe(c);refresh()
 }
 @media(pointer:coarse){#review-shot :is(button,#play,button[data-ink]){min-width:42px;min-height:42px}#review-shot .transport{flex-wrap:wrap}}
 #review-shot{position:relative}
-#review-shot.view-only :is(.movie,.bar,#comments,canvas,#status,#cleanup,.dimensions){display:none!important}
+#review-shot.view-only :is(.movie,.bar,#comments,.stage>canvas,#status,#cleanup,.dimensions){display:none!important}
 #review-shot .heading{padding:3px 8px 3px 12px;min-height:32px;gap:7px;flex-wrap:nowrap;color:var(--mr-dim);font-size:12px}
 #review-shot .heading>.label{font-weight:450;flex:0 1 auto;min-width:0}
 #review-shot .heading>svg{color:var(--mr-dim);width:14px;height:14px}

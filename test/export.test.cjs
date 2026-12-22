@@ -20,8 +20,8 @@ test('PDF request includes current frame and all comments',async()=>{
  const js=template.slice(template.indexOf("q('#pdf').onclick"),template.indexOf("q('#send').onclick"))
  const button={},msg={},requests=[]
  const data=()=>({marks:[],comment:'Заметка'})
- new Function('q','meta','root','window','msg','media','frame','data','tr',js)(
-  ()=>button,{movie:true},{lang:'ru'},{openai:{sendFollowUpMessage:r=>requests.push(r)}},msg,{pause(){}},8,data,t=>t)
+ new Function('q','meta','root','host','msg','media','frame','data','tr',js)(
+  ()=>button,{movie:true},{lang:'ru'},{sendFollowUpMessage:r=>requests.push(r)},msg,{pause(){}},8,data,t=>t)
  await button.onclick({currentTarget:button})
  assert.match(requests[0].prompt,/Заметка/)
  assert.match(requests[0].prompt,/"currentFrame":8/)

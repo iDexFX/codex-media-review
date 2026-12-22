@@ -4,7 +4,7 @@ Draw on an image or pause a video and pin feedback to a frame. Send coordinates,
 
 ## Requirements
 
-Use a Codex desktop client with Visualize and interactive follow-up messages, plus the Codex CLI, Node.js 18+, FFmpeg with libx264 and ffprobe on PATH. The plugin does not change the built-in media viewer. The preview embeds a compressed copy of the media in the chat. The builder runs locally and uses no external hosting.
+Use Codex Desktop with MCP Apps, the Codex CLI, Node.js 20+ and ffprobe on PATH. The local stdio server sends original bytes directly to the inline player through MCP resources. The player decodes H.264 samples with WebCodecs and draws the source frame and annotations on separate canvases. When the client lacks a compatible decoder, FFmpeg can supply uncompressed I420 frames through the same local connection. This slower path requires FFmpeg with fd protocol support. Video playback is silent. No local HTTP server or external media hosting is required. PDF export needs FFmpeg, Python 3, ReportLab and Arial or DejaVu Sans. No npm install is required.
 
 ## Install from GitHub
 
@@ -64,15 +64,21 @@ New previews and PDF reports use a dark background by default. This applies only
 
 Use the chevrons flanking **−1** and **+1** to jump through distinct annotated frames in chronological order. Navigation wraps around. Select a numbered comment to jump directly to its frame.
 
-Select **PDF** beside the eye icon to request a downloadable report in chat. Codex uses the original media, groups annotations by frame and includes comments and timestamps. With no annotations it exports the current frame. The first frame displays as 1 in the player and report. Excerpts use local frame numbers. Keep the original accessible until export finishes.
+Select **PDF** beside the eye icon to save a new report in your Downloads folder. The local exporter reads the original media, groups annotations by frame and includes comments and timestamps. The PDF action does not start a conversation turn. With no annotations it exports the current frame. The first frame displays as 1 in the player and report. Excerpts use local frame numbers. Keep the original accessible until export finishes.
 
 PDF export additionally needs Python 3 with ReportLab and Arial or DejaVu Sans. These dependencies are only used during export. The player and cache tools require no Python.
 
-## Video preview storage
+## Source files and annotations
 
-New video previews can show **Delete previews older than 30 days…** below the comment field. The button requests a current report in chat. Confirm the selection before deletion. Existing previews are snapshots and may show an outdated button.
+The MCP tool `show_review` accepts a single absolute local media path. The model-visible result contains a short status. The app receives an opaque reference and reads the file into memory. For an explicit playback test, the optional verifyPlayback flag stores local status, decoder code, dimensions, the number of frames tested and chat capability in a .check file. The check opens and closes the controls without submitting feedback. It also decodes the entire clip once for WebCodecs videos up to 100 frames and 2.5 million pixels per frame, then restores frame one. Only the annotations and media identifiers are submitted with **Send to chat**. The plugin does not create a proxy video. The client can cache data independently. Opening a video requires enough memory for the complete file.
 
-Video builds reuse a small local yes/no result for 24 hours. On a cache miss the scan runs independently, checks up to 64 additional entries after the first match and reads at most 16 KiB per eligible HTML file. The button estimates logical file sizes from metadata. An incomplete scan shows a lower bound. Actual freed disk space can differ. If encoding finishes first, the result is available for the next preview. No periodic service runs during playback. Cleanup invalidates the saved result.
+Keep the file at the same path. A private directory under `$CODEX_HOME/media-review/sessions` (normally `~/.codex/media-review/sessions`) holds local path and version records plus saved annotations. Moving or replacing the source invalidates the player. A new review creates a new set of notes. Deleting the records breaks existing players. The server checks the original file version before each read.
+
+## Legacy video preview storage
+
+The Dock can show **Delete previews older than 30 days…** below the comment field. The button requests a current report in chat. Confirm the selection before deletion. Existing previews are snapshots and may show an outdated button.
+
+Cache checks reuse a small local yes/no result for 24 hours. On a cache miss the scan runs independently, checks up to 64 additional entries after the first match and reads at most 16 KiB per eligible HTML file. The button estimates logical file sizes from metadata. An incomplete scan shows a lower bound. Actual freed disk space can differ. If encoding finishes first, the result is available for the next preview. No periodic service runs during playback. Cleanup invalidates the saved result.
 
 Ask “How much space do my Media Review videos use?” or “Clean up video previews older than 60 days.” No automatic deletion runs. Embedded video previews are part of chat history. Deleting one permanently may break playback in that conversation.
 
@@ -86,9 +92,9 @@ Check the listed paths. To permanently delete that selection, repeat the command
 
 ## Updates
 
-On the first preview build and once 24 hours have elapsed since the previous attempt, the builder checks the latest stable GitHub Release for iDexFX/codex-media-review. It prints a notice to stderr if a newer stable version is available. The skill relays the notice in chat. Nothing is installed automatically.
+On the first review and once 24 hours have elapsed since the previous attempt, the builder checks the latest stable GitHub Release for iDexFX/codex-media-review. A newer stable version can be reported in the tool result. The legacy builder prints its notice to stderr. Nothing is installed automatically.
 
-The public GitHub API request runs alongside conversion with a 1.2 second timeout. It sends the plugin version in the User-Agent and no media, filenames, comments or credentials. Offline builds still work. If the repository is private, unpublished or has no stable release, the check stays silent. The attempt timestamp and any newer tag are stored in `$XDG_CACHE_HOME/codex-media-review/updates.json` (default `~/.cache/codex-media-review/updates.json`). Failed attempts also count toward the 24-hour interval.
+The public GitHub API request runs alongside media loading with a 1.2 second timeout. It sends the plugin version in the User-Agent and no media, filenames, comments or credentials. Offline builds still work. If the repository is private, unpublished or has no stable release, the check stays silent. The attempt timestamp and any newer tag are stored in `$XDG_CACHE_HOME/codex-media-review/updates.json` (default `~/.cache/codex-media-review/updates.json`). Failed attempts also count toward the 24-hour interval.
 
 To disable checks and cache access, set this variable in the environment that runs the builder.
 
@@ -109,7 +115,11 @@ Open a fresh chat after refreshing. If your client retains a cached version, res
 
 ## Scope
 
-Short, silent video previews and stills must fit the inline size limit. Use short excerpts for long clips. Frame numbers are estimates for variable frame rates. The interface defaults to English regardless of the chat language. Set `MEDIA_REVIEW_LANGUAGE=ru` for Russian controls when building a preview. With focus on a player button, Left and Right step through frames. Hold Shift to jump between marked frames. The host can request confirmation before sending feedback.
+Use browser-decodable MOV, MP4, M4V, WebM, PNG, JPEG or WebP files. Codec support depends on the client. Unsupported codecs are never silently converted. The old Visualize builder is available only for explicitly requested compressed previews. Frame numbers are estimates for variable frame rates. The interface defaults to English regardless of the chat language. Set `MEDIA_REVIEW_LANGUAGE=ru` for Russian controls when building a preview. With focus on a player button, Left and Right step through frames. Hold Shift to jump between marked frames. The host can request confirmation before sending feedback.
+
+## Integration checks
+
+Run `node test/mcp-integration.mjs` to check a synthetic movie through a separate ephemeral Codex app-server. You can also pass an absolute movie path. Run `node test/browser.js` with Playwright and Chrome installed to exercise the Dock with a simulated parent, including message contents. This check never sends a real chat message. Verify the actual inline UI in a fresh Codex Desktop chat after installation.
 
 ## Releases
 

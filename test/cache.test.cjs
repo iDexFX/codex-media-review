@@ -90,12 +90,12 @@ test('daily hint caches absence and presence, cleanup resets it', t => {
 
 test('button requests review only when supported and eligible', async () => {
   const code = template.slice(template.indexOf('const cleanup='),template.indexOf("q('.label').textContent"))
-  const bind = new Function('q','meta','root','window','msg',code)
+  const bind = new Function('q','meta','root','host','msg',code)
   const span = {}
   const button = {hidden:true,querySelector:()=>span}
   const sent = []
   const host = {openai:{sendFollowUpMessage:async request=>sent.push(request)}}
-  const setupButton = (movie,oldVideos,api=host) => bind(()=>button,{movie,oldVideos},{lang:'ru'},api,{})
+  const setupButton = (movie,oldVideos,api=host) => bind(()=>button,{movie,oldVideos},{lang:'ru'},api.openai,{})
   setupButton(false,true)
   setupButton(true,false)
   setupButton(true,true,{})
