@@ -1,0 +1,6 @@
+{
+  "$schema":"https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name":"review-link",
+  "version":"0.3.0",
+  "description":"Show an inline Review button for the native Media Review Mac app. Keeps standard media playback in chat."
+}

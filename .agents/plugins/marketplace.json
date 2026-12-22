@@ -1,0 +1,10 @@
+{
+  "name": "idexfx-mac",
+  "interface": {"displayName": "iDexFX Mac"},
+  "plugins": [{
+    "name": "review-link",
+    "source": {"source":"local","path":"./plugins/review-link"},
+    "policy": {"installation":"AVAILABLE","authentication":"ON_USE"},
+    "category":"Creative"
+  }]
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review</title>
+<style>
+:root{color-scheme:light dark;--accent:light-dark(#116859,#8ce5d2);--ink:light-dark(#515961,#acb2ba)}
+*{box-sizing:border-box}
+html,body{background:transparent;margin:0;padding:0;overflow:hidden;scrollbar-width:none}
+body{display:flex;align-items:center;gap:12px;padding:2px 1px;min-height:38px;font:13px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+button{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;cursor:pointer;height:34px;padding:0 12px;color:var(--accent);border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:11px;background:color-mix(in srgb,currentColor 6%,transparent);font:inherit;font-weight:550}
+button:not(:disabled):hover{background:color-mix(in srgb,currentColor 15%,transparent)}
+button:focus-visible{outline:2px solid currentColor;outline-offset:0}
+button:disabled{opacity:.6;cursor:default}
+span{color:var(--ink);font-size:12px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+span:empty{display:none}
+</style></head>
+<body>
+<button type="button" disabled title="Open the original in Media Review on this Mac"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M15.5 5.5l3 3M4 20l4.3-1 12-12a2.3 2.3 0 0 0-3.3-3.3l-12 12L4 20ZM14 20h6"/></svg>Review</button>
+<span role="status" aria-live="polite"></span>
+<script>
+'use strict'
+const button=document.querySelector('button'),statusLine=document.querySelector('span')
+let origin='*',ready=false,closed=false,shortcut='',busy=false,request=10,active=0,seen=false
+let timeout,reset,initTimer
+const send=msg=>parent.postMessage({jsonrpc:'2.0',...msg},origin)
+function status(text){statusLine.textContent=text;statusLine.title=text}
+function call(name,id){send({id,method:'tools/call',params:{name,arguments:{shortcut}}})}
+function enable(){
+  if(!ready||!shortcut||closed||busy)return
+  clearTimeout(initTimer)
+  button.disabled=false
+  status('')
+}
+function finish(text,ok){
+  clearTimeout(timeout)
+  busy=false;active=0;button.disabled=false
+  status(text)
+  if(ok)reset=setTimeout(()=>status(''),2200)
+}
+button.addEventListener('click',()=>{
+  if(!ready||!shortcut||closed||busy)return
+  clearTimeout(reset)
+  busy=true;button.disabled=true;active=++request;status('Opening…')
+  timeout=setTimeout(()=>finish('No response. Click Review to retry.',false),20000)
+  call('open_from_button',active)
+})
+addEventListener('message',e=>{
+  const m=e.data
+  if(closed||e.source!==parent||m?.jsonrpc!=='2.0'||(origin!=='*'&&origin!==e.origin))return
+  if(m.method==='ui/resource-teardown'){
+    closed=true;button.disabled=true;clearTimeout(timeout);clearTimeout(reset);clearTimeout(initTimer)
+    send({id:m.id,result:{}});return
+  }
+  if(m.method==='ping'){send({id:m.id,result:{}});return}
+  if(m.id===1&&!ready&&m.result){
+    if(/^https?:/.test(e.origin))origin=e.origin
+    ready=true
+    send({method:'ui/notifications/initialized',params:{}})
+    send({method:'ui/notifications/size-changed',params:{height:38}})
+  }else if(m.method==='ui/notifications/tool-result'){
+    const data=m.params?._meta
+    if(!data?.shortcut||shortcut&&shortcut!==data.shortcut)return
+    shortcut=data.shortcut
+    button.title='Open '+data.label+' in Media Review'
+    if(data.verifyButton)verify=true
+  }else if(busy&&m.id===active&&(m.result||m.error)){
+    const ok=!!m.result&&!m.result.isError
+    finish(ok?'Opened on this Mac':m.result?.content?.[0]?.text||'Could not open. Click Review to retry.',ok)
+    return
+  }else return
+  enable()
+  if(ready&&shortcut&&verify&&!seen){seen=true;call('button_ready',++request)}
+})
+let verify=false
+initTimer=setTimeout(()=>{if(!ready||!shortcut)status('Button unavailable. Reopen this chat on your Mac.')},12000)
+send({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'Review',version:'0.3.0'},appCapabilities:{availableDisplayModes:['inline']}}})
+</script></body></html>

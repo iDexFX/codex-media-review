@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Media Review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark}body{font:13px -apple-system,system-ui;margin:28px 20px;text-align:center}button{background:#86e3cf;color:#102d29;border:0;border-radius:8px;font:inherit;font-weight:600;padding:10px 16px;cursor:pointer}button:disabled{opacity:.5}p{line-height:1.55}
+</style></head>
+<body><p role="status">Connecting to Media Review…</p><button disabled type="button">Open in Media Review</button>
+<script>
+const statusLabel=document.querySelector('p'), button=document.querySelector('button')
+const post=data=>parent.postMessage({jsonrpc:'2.0',...data},'*')
+let name='',initialized=false,attempted=false,serial=1,running=false,timer
+function launch(){
+  if(!initialized||!name||running)return
+  running=attempted=true;button.disabled=true
+  statusLabel.textContent='Opening Media Review…'
+  post({id:++serial,method:'tools/call',params:{name:'launch_review',arguments:{name}}})
+  timer=setTimeout(()=>{running=false;button.disabled=false;statusLabel.textContent='No reply from the Mac app.'},18000)
+}
+button.onclick=launch
+addEventListener('message',e=>{
+  const msg=e.data
+  if(e.source!==parent||msg?.jsonrpc!=='2.0')return
+  if(msg.method==='ui/resource-teardown'){clearTimeout(timer);post({id:msg.id,result:{}});return}
+  if(msg.method==='ui/notifications/tool-input')name=msg.params?.arguments?.file?.name||name
+  else if(msg.method==='ui/notifications/tool-result')name=msg.params?._meta?.name||name
+  else if(msg.id===1&&msg.result&&!initialized){
+    initialized=true
+    post({method:'ui/notifications/initialized',params:{}})
+  }else if(running&&msg.id===serial&&(msg.error||msg.result)){
+    clearTimeout(timer);running=false;button.disabled=false
+    statusLabel.textContent=msg.error||msg.result?.isError?'Could not launch Media Review.':'Opened on this Mac.'
+    return
+  }
+  if(!attempted && name && initialized)launch()
+})
+post({id:1,method:'ui/initialize',params:{protocolVersion:'2026-01-26',appInfo:{name:'Review Link',version:'0.2.0'},appCapabilities:{}}})
+</script></body></html>
